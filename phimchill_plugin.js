@@ -8,9 +8,9 @@ function getManifest() {
         "id": "phimchill",          
         "name": "Phim Chill",
         "description": "Phim online",
-        "version": "3.9.8",             
+        "version": "4.0",             
         "baseUrl": BASEURL,
-        "iconUrl": "https://vaxplugin.alokillgtv.workers.dev/img/icon/phimchill.png", 
+        "iconUrl": "https://vaxplugin.alokillgtv.workers.dev/img/icon2/phimchill.png", 
         "isEnabled": true,
       "author": "Alokillgtv",
         "type": "MOVIE",
@@ -373,19 +373,59 @@ function parseDetailResponse(html, url) {
 		var streamUrl = "";
 		var VDtype = "";
     var $doc = _$(html);
+
+		/* Thu thập TẤT CẢ server thay vì lấy mù cái cuối (server cuối là
+		   alostream -> segment PNG chứa TS trong chunk "tsDa", native ExoPlayer
+		   không đọc được). Ưu tiên server m3u8 TS thật để native phát trực tiếp. */
+		var m3u8List = [];
 		$doc.find('a[data-type="m3u8"]').each(function() {
 			var link = this.attr("data-link");
-			streamUrl = link;
-			VDtype = "m3u8"
+			if (link) m3u8List.push(link);
 		});
-		var embed = $doc.find('a[data-type="embed"]').attr("data-link");
+		var embedList = [];
+		$doc.find('a[data-type="embed"]').each(function() {
+			var link = this.attr("data-link");
+			if (link) embedList.push(link);
+		});
+
+		/* Một số CDN nổi tiếng dùng segment PNG-polyglot kiểu "tsDa" mà
+		   native ExoPlayer chưa đọc được -> xếp hạng thấp hơn. */
+		var _isPngAdCdn = function(u) {
+			return /alostream\.site|ibyteimg\.com|tiktokcdn/i.test(u || "");
+		};
+
+		/* Ưu tiên m3u8 không phải CDN PNG-ad (thường là TS thật, native phát được). */
+		var _bestM3u8 = "";
+		for (var mi = 0; mi < m3u8List.length; mi++) {
+			if (!_isPngAdCdn(m3u8List[mi])) { _bestM3u8 = m3u8List[mi]; break; }
+		}
+		/* Nếu chỉ có m3u8 PNG-ad (tsDa) -> vẫn dùng (webview HLS.js giải mã được). */
+		if (!_bestM3u8 && m3u8List.length) _bestM3u8 = m3u8List[0];
+
+		/* Chọn embed tốt nhất: ưu tiên streamvsmov (phát được qua parseEmbedResponse). */
+		var _bestEmbed = "";
+		for (var ei = 0; ei < embedList.length; ei++) {
+			if (/streamvsmov\.com/i.test(embedList[ei])) { _bestEmbed = embedList[ei]; break; }
+		}
+		if (!_bestEmbed && embedList.length) {
+			for (var ej = 0; ej < embedList.length; ej++) {
+				if (!/phimapi\.com/i.test(embedList[ej])) { _bestEmbed = embedList[ej]; break; }
+			}
+		}
+		if (!_bestEmbed && embedList.length) _bestEmbed = embedList[0];
+
+		if (_bestM3u8) {
+			streamUrl = _bestM3u8;
+			VDtype = "m3u8";
+		}
+
 		var checkepi = "false";
 		var typevideo = "true";
-		
+
 		if (!streamUrl) {
 			typevideo = "false";
-			if (embed) {
-				streamUrl = embed;
+			if (_bestEmbed) {
+				streamUrl = _bestEmbed;
 				VDtype = "embed";
 			}
 			else {
