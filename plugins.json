@@ -95,7 +95,7 @@
     {
       "id": "phimchill",
       "name": "Phim Chill [MOVIE]",
-      "version": "3.9.8",
+      "version": "4.0.0",
       "scriptUrl": "https://raw.githubusercontent.com/changcanno1/proplayer/refs/heads/main/phimchill_plugin.js",
       "iconUrl": "https://vaxplugin.alokillgtv.workers.dev/img/icon/phimchill.png"
     },
