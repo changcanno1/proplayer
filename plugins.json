@@ -143,13 +143,6 @@
       "iconUrl": "https://www.freepnglogos.com/uploads/film-reel-png/film-reel-the-movies-owens-valley-12.png"
     },
     {
-      "id": "film4k",
-      "name": "Film4K",
-      "version": "2.1.0",
-      "scriptUrl": "https://raw.githubusercontent.com/changcanno1/proplayer/refs/heads/main/film4K_plugin.js",
-      "iconUrl": "https://vaxplugin.alokillgtv.workers.dev/img/film4k.png"
-    },
-    {
       "id": "saigonphim",
       "name": "[MOVIE] Sài Gòn Phim",
       "version": "1.5.2",
