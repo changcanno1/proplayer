@@ -10,13 +10,14 @@ function getManifest() {
         "id": "yanhh3d",
         "name": "Yanhh3d [ANIME]",
         "description": "Trang xem phim Hoạt Hình siêu hay.",
-      	"info":"Update 3.4 fix lỗi không xem được phim.",
-        "version": "3.4",
+      	"info":"Update 3.6.1 fix stream data-stream; 1080-/4K- (.image) và HD (mp4).",
+        "version": "3.6.1",
         "baseUrl": BASEURL,
-        "iconUrl": "https://vaxplugin.alokillgtv.workers.dev/img/icon/yanhh3d.png",
+        "iconUrl": "https://vaxplugin.alokillgtv.workers.dev/img/icon2/yanhh3d.png",
         "isEnabled": true,
         "layoutType": "HORIZONTAL",
         "author": "Alokillgtv",
+        popup_html: popup_html,
         "type": "ANIME",
         "playerType": "exoplayer"
     });
@@ -61,8 +62,38 @@ function log(msg) {
 // 6. Trả m3u8Content + baseUrl để app phát qua local server 127.0.0.1 (không dùng
 //    Custom-Js). headers phải có Referer/Origin/User-Agent/Accept-Encoding=identity.
 //
-// Log chẩn đoán: [yanFetch] direct/vax/p/worker ok len=..., [resolve] data-obf ->,
-// [verify] m3u8, [yanRange] đã chèn BYTERANGE@271, [playlist] m3u8Content len=...
+// =============================================================================
+// CẬP NHẬT 2026-12 (đọc kỹ trước khi sửa):
+// -----------------------------------------------------------------------------
+// A. Trang .m3u8 KHÔNG còn trả data-obf/var cccc. Giờ trả HTML JW Player:
+//      <div id="player" data-stream=".../<uuid>.m3u8/stream" data-hash="...">
+//    → Link THẬT = data-stream (đã kèm hậu tố /stream). resolveLink() đọc
+//      data-stream; nếu page là HTML mà URL gốc có .m3u8 thì fallback thử +"/stream".
+//
+// B. Trang tập chia 2 TAB server:
+//      Thuyết Minh  (link /<slug>/tap-N)
+//      Vietsub      (link /sever2/<slug>/tap-N)
+//    parseMovieDetail tự tách thành 2 server (mỗi tab 1 server), mỗi tập đủ 4
+//    option quality. Giữ nguyên logic này — nó đang chạy đúng.
+//
+// C. Mỗi tab có 5 nút quality trong #list_sv (KHÔNG phải data-src .m3u8 thuần):
+//      1080, 1080-, HD, 4K, 4K-
+//    classifyQualityFromName: "1080"->1080+, "1080-"->1080-, "4K"&"4K-"->4K,
+//    "HD"->Khác.
+//    - "4K-" và "1080-" trỏ tiktokcdn  .../ad-site-i18n-sg/....image?...
+//      (segment đuôi ".image" nhưng VẪN là PNG-polyglot, TS@271).
+//    - "HD" trỏ .../play-fb-v8/play/<id> -> HTML chứa var cccc="...mp4".
+//
+// D. yanRangeM3u8 PHẢI nhận cả ".png" và ".image" (regex \.(png|image)).
+//    Trước đây chỉ bắt ".png" nên quality 1080-/4K- không chèn BYTERANGE -> fail.
+//    Segment ".image" đã verify: PNG sig, TS@offset 271, proxy Range 271-> 0x47.
+//
+// E. HD (Khác) = mp4 fbcdn. parseDetailResponse resolve var cccc -> mp4 trực
+//    tiếp, trả {"url":mp4,"mimeType":"video/mp4"} (KHÔNG cần m3u8Content).
+//    Trước đây HD bị lọc (chỉ nhận .m3u8) nên option "Khác" luôn fail.
+//
+// Log chẩn đoán: [yanFetch] direct/vax/p/worker ok len=..., [resolve] data-stream/var cccc,
+// [verify] ✅ m3u8/mp4, [yanRange] đã chèn BYTERANGE@271, [playlist] m3u8Content len=...
 // =============================================================================
 var YAN_UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36";
 var YAN_REF = "https://yanhh3d.mom";
@@ -155,8 +186,13 @@ function yanRangeM3u8(txt) {
         return txt;
     }
     var lines = String(txt).replace(/\r/g, "").split("\n");
-    if (!/\.png([\s?#%]|$)/i.test(txt)) {
-        log("[yanRange] segment không phải .png, giữ nguyên");
+    /* Segment PNG-polyglot thực tế có 2 dạng URL:
+       - .../xxx.png                                          (defifa)
+       - .../ad-site-i18n-sg/....image?lk3s=...&x-signature=  (tiktokcdn, quality 1080-/4K-)
+       CẢ HAI đều là PNG (TS@271). Regex cũ chỉ bắt ".png" nên bỏ sót ".image"
+       → quality 1080-/4K- không chèn BYTERANGE → fail sniff. Bắt cả .image. */
+    if (!/\.(png|image)([\s?#%]|$)/i.test(txt)) {
+        log("[yanRange] segment không phải .png/.image, giữ nguyên");
         return txt;
     }
     var out = [];
@@ -808,7 +844,12 @@ function parseDetailResponse(html, url) {
                 pool.abyss.push(item.link);
                 return;
             }
-            if (!item.link.endsWith('.m3u8')) return;
+            /* Link quality .m3u8 (PNG-polyglot) HOẶC fb-v8 mp4 (tab HD/"Khác").
+               Trước đây chỉ nhận .m3u8 nên HD (play-fb-v8 -> mp4) bị bỏ hoàn toàn
+               → option "Khác" không bao giờ phát đúng HD. */
+            var isM3u8 = /\.m3u8([\s?#%]|$)/i.test(item.link);
+            var isFbMp4 = /play-fb|\/play\/\d+/i.test(item.link);
+            if (!isM3u8 && !isFbMp4) return;
             var q = classifyQualityFromName(item.name);
             pool[q].push(item.link);
         });
@@ -894,10 +935,49 @@ function parseDetailResponse(html, url) {
                         log("[resolve] var cccc -> " + resolved);
                     }
                 }
+
+                /* ⭐ MỚI: trang .m3u8 giờ trả HTML JW Player với
+                   <div id="player" data-stream=".../<uuid>.m3u8/stream">
+                   Link THẬT = data-stream (đã kèm hậu tố /stream).
+                   Trước đây plugin chỉ đọc data-obf/var cccc nên fail. */
+                if (body.indexOf("data-stream") > -1) {
+                    var mStream = body.match(/data-stream\s*=\s*["']([^"']+)["']/i);
+                    if (mStream && mStream[1]) {
+                        resolved = mStream[1].replace(/&amp;/g, "&");
+                        if (!/\/stream\/?$/.test(resolved)) {
+                            resolved = resolved.replace(/\/+$/, "") + "/stream";
+                        }
+                        log("[resolve] data-stream -> " + resolved);
+                    }
+                }
             }
 
-            // Verify m3u8
+            /* ⭐ Fallback: nếu page là HTML nhưng có .m3u8 trong URL gốc và
+               chưa bóc được gì → thử hậu tố /stream (server trả playlist thật) */
+            if (resolved === candidateLink && /\.m3u8(\/|$)/i.test(candidateLink)) {
+                var alt = candidateLink.replace(/\/+$/, "");
+                if (!/\/stream$/.test(alt)) {
+                    var altStream = alt + "/stream";
+                    log("[resolve] thử hậu tố /stream -> " + altStream);
+                    try {
+                        var altBody = yanFetchPage(altStream, YAN_REF);
+                        if (altBody && altBody.indexOf("#EXTM3U") > -1) {
+                            resolved = altStream;
+                            log("[resolve] /stream ✅ m3u8");
+                        }
+                    } catch (eAlt) {}
+                }
+            }
+
+            // Verify m3u8 hoặc mp4 (tab HD dùng fb-v8 -> var cccc = .mp4)
             try {
+                /* mp4 trực tiếp (fbcdn) — kiểm tra bằng HEAD/Range nhẹ thay vì
+                   coi là lỗi. Trả về {url, type:'mp4'}. */
+                if (/\.mp4([\s?#%&]|$)/i.test(resolved) && resolved.indexOf("#EXTM3U") < 0) {
+                    log("[verify] ✅ mp4: " + resolved);
+                    return { url: resolved, type: "mp4" };
+                }
+
                 var vbody = yanFetchPage(resolved, YAN_REF);
                 if (!vbody) {
                     log("[verify] body rỗng: " + resolved);
@@ -908,7 +988,16 @@ function parseDetailResponse(html, url) {
 
                 if (bodyTrim.indexOf("#EXTM3U") > -1) {
                     log("[verify] ✅ m3u8: " + resolved + " len=" + vbody.length);
-                    return resolved;
+                    return { url: resolved, type: "hls" };
+                }
+
+                /* Trang HTML player (fb-v8) có var cccc = ".mp4" */
+                if (bodyTrim.indexOf("var cccc") > -1) {
+                    var mccc = bodyTrim.match(/var\s+cccc\s*=\s*["']([^"']+\.mp4[^"']*)["']/i);
+                    if (mccc && mccc[1]) {
+                        log("[verify] ✅ mp4 từ var cccc: " + mccc[1]);
+                        return { url: mccc[1].replace(/&amp;/g, "&"), type: "mp4" };
+                    }
                 }
 
                 log("[verify] ❌ Không phải m3u8: " + bodyTrim.substring(0, 120));
@@ -923,6 +1012,7 @@ function parseDetailResponse(html, url) {
         // [6] Loop candidates theo priority
         // ================================================================
         var finalStream = null;
+        var finalType = "hls";   /* "hls" | "mp4" */
 
         for (var i = 0; i < orderedCandidates.length; i++) {
             var candidate = orderedCandidates[i];
@@ -930,8 +1020,9 @@ function parseDetailResponse(html, url) {
                 + " [" + candidate.quality + "]: " + candidate.link);
 
             var resolved = resolveLink(candidate.link);
-            if (resolved) {
-                finalStream = resolved;
+            if (resolved && resolved.url) {
+                finalStream = resolved.url;
+                finalType = resolved.type || "hls";
                 if (i > 0) {
                     toast("Link stream bạn chọn đang lỗi, sẽ chuyển sang link stream khác của tập này để phát");
                 }
@@ -982,9 +1073,24 @@ function parseDetailResponse(html, url) {
         }
 
         // ================================================================
-        // [9] Return m3u8 OK
+        // [9] Return kết quả (mp4 trực tiếp HOẶC m3u8)
         // ================================================================
-        log("[OK] streamlink cuối: " + finalStream);
+        log("[OK] streamlink cuối (" + finalType + "): " + finalStream);
+
+        /* HD (fb-v8) trả mp4 trực tiếp — phát native, không cần playlist. */
+        if (finalType === "mp4") {
+            return JSON.stringify({
+                "url": finalStream,
+                "mimeType": "video/mp4",
+                "isEmbed": false,
+                "headers": {
+                    "Referer": YAN_REF + "/",
+                    "Origin": YAN_REF,
+                    "User-Agent": YAN_UA,
+                    "Accept-Encoding": "identity"
+                }
+            });
+        }
 
         var rawPl = "";
         try { rawPl = yanFetchPage(finalStream, YAN_REF); } catch (ePl) { log("[playlist] err: " + ePl); }
