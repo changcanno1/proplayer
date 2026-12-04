@@ -170,13 +170,6 @@
       "iconUrl": "https://vaxplugin.alokillgtv.workers.dev/img/icon/film2.png"
     },
     {
-      "id": "Anime47",
-      "name": "Anime47",
-      "version": "1.3.2",
-      "scriptUrl": "https://raw.githubusercontent.com/changcanno1/proplayer/refs/heads/main/Animie47New_plugin.js",
-      "iconUrl": "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRBfZXavFvLlt56VptIFEx-RSQI-oSTGEEjJT7D9hNKJA&s"
-    },
-    {
       "id": "ThethaoTV",
       "name": "[Sport] ThethaoTV",
       "version": "1.0.3",
