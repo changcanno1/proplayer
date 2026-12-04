@@ -106,14 +106,6 @@
       "scriptUrl": "https://raw.githubusercontent.com/changcanno1/proplayer/refs/heads/main/saigonfilm_plugin.js",
       "iconUrl": "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTAvC1dIB0emUqIfQbIFdMc0K-utn3P_x5KpqZs0LA6GQ&s=10"
     },
-     {
-      "id": "shortflix",
-      "name": "shortflix",
-      "version": "1.4.2",
-      "scriptUrl": "https://raw.githubusercontent.com/changcanno1/proplayer/refs/heads/main/Shortflixupda_plugin.js",
-      "iconUrl": "https://m.media-amazon.com/images/I/61fJ78I23IL.png",
-      "info": "Phim ngắn hay, đăng nhập ggacount phụ để xem."
-    },
     {
       "id": "phimngan_net",
       "name": "Phim Ngắn Net",
