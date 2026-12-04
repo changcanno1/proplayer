@@ -134,8 +134,7 @@
       "scriptUrl": "https://raw.githubusercontent.com/changcanno1/proplayer/refs/heads/main/CLBphimxua_plugins.js",
       "iconUrl": "https://vaxplugin.alokillgtv.workers.dev/img/icon/clbpxVIP.png"
     },
-
-     {
+    {
       "id": "novahd",
       "name": "Nova-Pick VSub 2",
       "version": "2.6.0",
@@ -148,6 +147,13 @@
       "version": "1.5.2",
       "scriptUrl": "https://raw.githubusercontent.com/changcanno1/proplayer/refs/heads/main/saigonfilm_plugin.js",
       "iconUrl": "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTAvC1dIB0emUqIfQbIFdMc0K-utn3P_x5KpqZs0LA6GQ&s=10"
+    },
+    {
+      "id": "youtube",
+      "name": "YouTube",
+      "version": "6.2.0",
+      "scriptUrl": "https://raw.githubusercontent.com/changcanno1/proplayer/refs/heads/main/youtubefilm_plugin.js",
+      "iconUrl": "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRIPPM9bqteg5yfs609YBT36Vi6g9_QHdxsD44C34UnDw&s=10"
     },
     {
       "id": "dexter",
