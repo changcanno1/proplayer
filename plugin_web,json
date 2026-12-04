@@ -113,14 +113,7 @@
       "scriptUrl": "https://raw.githubusercontent.com/changcanno1/proplayer/refs/heads/main/pinedrama_plugin.js",
       "iconUrl": "https://vaxplugin.alokillgtv.workers.dev/img/shortflix/pinedrama.jpg"
     },
-    {
-      "id": "freereels",
-      "name": "FreeReels [SHORT]",
-      "version": "1.0.1",
-      "scriptUrl": "https://raw.githubusercontent.com/changcanno1/proplayer/refs/heads/main/freereels_plugin.js",
-      "iconUrl": "https://vaxplugin.alokillgtv.workers.dev/img/icon/freeReels.png"
-    },
-    {
+   {
       "id": "netshort",
       "name": "Netshort [SHORT]",
       "version": "2.1",
