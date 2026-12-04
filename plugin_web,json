@@ -1,27 +1,6 @@
 {
   "version": 1,
   "plugins": [
-    {
-      "id": "thieunhi",
-      "name": "Thiếu Nhi [ANIME]",
-      "version": "1.0.0",
-      "scriptUrl": "https://raw.githubusercontent.com/changcanno1/proplayer/refs/heads/main/Thieunhi_plugin.js",
-      "iconUrl": "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQ0aBBZlEU3Q5jDxjp6EokR2eUMzbbnBhkQTMZlg5b23Q&s=10"
-    },
-    {
-      "id": "film5",
-      "name": "Film 5 [MOVIE]",
-      "version": "1.0.3",
-      "scriptUrl": "https://raw.githubusercontent.com/changcanno1/proplayer/refs/heads/main/Film5_plugin.js",
-      "iconUrl": "https://www.freepnglogos.com/uploads/film-reel-png/film-reel-the-movies-owens-valley-12.png"
-    },
-    {
-      "id": "vsmov",
-      "name": "vsmov",
-      "version": "2.1.0",
-      "scriptUrl": "https://raw.githubusercontent.com/changcanno1/proplayer/refs/heads/main/VsmovHT_plugin.js",
-      "iconUrl": "https://vsmov.com/VSmov.png"
-    },
      {
       "id": "danet",
       "name": "DANET [MOVIE]",
@@ -43,14 +22,7 @@
       "scriptUrl": "https://raw.githubusercontent.com/changcanno1/proplayer/refs/heads/main/Film1_plugin.js",
       "iconUrl": "https://www.freepnglogos.com/uploads/film-reel-png/film-reel-the-movies-owens-valley-12.png"
     },
-    {
-      "id": "vicdn",
-      "name": "Nguồn Vicdn",
-      "version": "2.6",
-      "scriptUrl": "https://raw.githubusercontent.com/changcanno1/proplayer/refs/heads/main/VicDN_plugin.js",
-      "iconUrl": "https://vaxplugin.alokillgtv.workers.dev/img/icon/vicdn.png"
-   },
-   {
+       {
       "id": "nguoncnew",
       "name": "Phim NguonC VIP",
       "version": "3.2.0",
@@ -64,6 +36,20 @@
       "scriptUrl": "https://raw.githubusercontent.com/changcanno1/proplayer/refs/heads/main/kkphim_plugin.js",
       "iconUrl": "https://vaxplugin.alokillgtv.workers.dev/img/kkphim.png"
     },
+    {
+      "id": "vsmov",
+      "name": "vsmov",
+      "version": "2.1.0",
+      "scriptUrl": "https://raw.githubusercontent.com/changcanno1/proplayer/refs/heads/main/VsmovHT_plugin.js",
+      "iconUrl": "https://vsmov.com/VSmov.png"
+    },
+    {
+      "id": "vicdn",
+      "name": "Nguồn Vicdn",
+      "version": "2.6",
+      "scriptUrl": "https://raw.githubusercontent.com/changcanno1/proplayer/refs/heads/main/VicDN_plugin.js",
+      "iconUrl": "https://vaxplugin.alokillgtv.workers.dev/img/icon/vicdn.png"
+   },
     {
       "id": "film4",
       "name": "Film 4 [MOVIE]",
@@ -150,13 +136,6 @@
       "iconUrl": "https://vaxplugin.alokillgtv.workers.dev/img/icon/freeReels.png"
     },
     {
-      "id": "yini",
-      "name": "YiniTV [SHORT]",
-      "version": "1.1.1",
-      "scriptUrl": "https://raw.githubusercontent.com/changcanno1/proplayer/refs/heads/main/YiniTV_plugin.js",
-      "iconUrl": "https://vaxplugin.alokillgtv.workers.dev/img/yini.png"
-    },
-    {
       "id": "netshort",
       "name": "Netshort [SHORT]",
       "version": "2.1",
@@ -185,13 +164,6 @@
       "iconUrl": "https://vaxplugin.alokillgtv.workers.dev/img/hhpanda.png"
     },
     {
-      "id": "hoathinh3",
-      "name": "Hoạt Hình 3 [ANIME]",
-      "version": "1.0.0",
-      "scriptUrl": "https://raw.githubusercontent.com/changcanno1/proplayer/refs/heads/main/Hoathinh3_plugin.js",
-      "iconUrl": "https://vaxplugin.alokillgtv.workers.dev/img/icon/hoathinh3.png"
-    },
-    {
       "id": "hoathinh1",
       "name": "Hoạt Hình 1 [ANIME]",
       "version": "1.6.2",
@@ -213,25 +185,11 @@
       "iconUrl": "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRBfZXavFvLlt56VptIFEx-RSQI-oSTGEEjJT7D9hNKJA&s"
     },
     {
-      "id": "animevv",
-      "name": "animevv",
-      "version": "2.4.0",
-      "scriptUrl": "https://raw.githubusercontent.com/changcanno1/proplayer/refs/heads/main/AnimeVVHT_plugin.js",
-      "iconUrl": "https://images-wixmp-ed30a86b8c4ca887773594c2.wixmp.com/i/c72e2f68-1a1c-48a2-aa5f-edf7eaaf3548/d77q5ev-af22ff5c-be81-4e24-bf0e-13836c6c939e.png"
-    },
-    {
       "id": "ThethaoTV",
       "name": "[Sport] ThethaoTV",
       "version": "1.0.3",
       "scriptUrl": "https://raw.githubusercontent.com/changcanno1/proplayer/refs/heads/main/Thethao_plugin.js",
       "iconUrl": "https://cdn.xoilacxba.tv/2025/05/xoilac365-tv.png"
-    },
-    {
-      "id": "SportEng",
-      "name": "[SPORT] SportEng",
-      "version": "1.2.3",
-      "scriptUrl": "https://raw.githubusercontent.com/changcanno1/proplayer/7f551d9d1c99f77e1f12ee8d72daf4cd3079aa55/SportsEng_plugin.js",
-      "iconUrl": "https://i.ibb.co/BHQSwhLX/ppv-logo.png"
     }
   ]
 }
