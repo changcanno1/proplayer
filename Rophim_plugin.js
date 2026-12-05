@@ -10,10 +10,10 @@ function getManifest() {
     return JSON.stringify({
       "id": "rophim",
       "name": "RP Mới [MOVIE]",
-      "version": "2.4",
+      "version": "2.5",
       "author": "Alokillgtv",
       "BASEURL": "https://www.rophim.ad",
-      "iconUrl": "https://vaxplugin.alokillgtv.workers.dev/img/icon/rophim.png",
+      "iconUrl": "https://vaxplugin.alokillgtv.workers.dev/img/icon2/rophim.png",
       "isEnabled": true,
       "isAdult": false,
       "adblock": false,
@@ -66,7 +66,7 @@ console.log("BASEURL " + BASEURL);
 // https://api.rophim.stream/api/v1/movie/hot
 // https://api.rophim.stream/api/v1/movie/filterV2?q=&countries=&genres=&years=&custom_year=&quality=&type=&status=&is_shown_in_theater=1&exclude_status=Upcoming&versions=&rating=&networks=&productions=&sort=release_date&page=1
   function getHomeSections() {
-      localStorage.clear();
+      /* localStorage.clear(); // disabled: làm mất lịch sử/cache */
       return JSON.stringify([
           {"slug": "/api/v1/movie/filterV2?q=&countries=&genres=&years=&custom_year=&quality=&type=&status=&is_shown_in_theater=1&exclude_status=Upcoming&versions=&rating=&networks=&productions=&sort=release_date","title": "Chiếu Rạp","type": "Horizontal"},
           {"slug": "/api/v1/movie/filterV2?q=&countries=&genres=&years=&custom_year=&quality=&type=&status=completed&is_shown_in_theater=&exclude_status=Upcoming&versions=&rating=&networks=&productions=&sort=release_date","title": "Trọn Bộ","type": "Horizontal"},
