@@ -1,1283 +1,775 @@
 // =============================================================================
-// VAAPP Plugin: ONE 一个 (直连官方接口 · 自动获取游客 Token · 完整版 MP4)
+// PLUGIN ZOPHIM - VAAPP
+// Nguồn: https://api-zophim.blogspot.com  (Blogger) + API JSON https://anisrc.top
+//  - Danh sách/trang chủ: Blogger feeds (label / q) + API update/search (NDJSON)
+//  - Chi tiết: API /api/v1/list/<slug>  -> mỗi tập có 2 URL (vs = Vietsub, tm = Thuyết Minh)
+//  - Phát: ssplay.net player -> giải mã (Dean Edwards packer) lấy m3u8, hoặc HY -> abysscdn
+//  - 2 server: Vietsub + Thuyết Minh, tự dò sub-server (SU/SG/ST/CF/HY...) + fallback khi lỗi
 // =============================================================================
 
-var APP_KEY = "l*bv%Ziq000Biaog";
-var APP_IV = "8597506002939249";
-var SIGN_SALT = "m4n2hjPeYWkD6tFpqKF^3HO^h24P@idT";
-var APP_VERSION = "1.6.0"; // 关键：<= 2.0.0 旧版协议无需登录即可在 video_download 下发完整 MP4
-var UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
+var SITE   = "https://api-zophim.blogspot.com";
+var API    = "https://anisrc.top/api/v1";
+var SSPLAY = "https://ssplay.net";
+var PAGE   = 24;
 
-var SEED_HOSTS = [
-    "https://api.2b37894.com",
-    "https://api.35a46dd.com",
-    "https://api.43b8477.com",
-    "https://api.5ce3771.com",
-    "https://api.61c76a0.com",
-    "https://api.632d809.com",
-    "https://api.3459381.com",
-    "https://api.em1oifd0.com",
-    "https://api.j7y675.com"
-];
+// key ASCII (dùng trong slug) -> tên thể loại thật (dùng khi search)
+var GENRE_MAP = {
+  "vien-tuong": "Viễn Tưởng", "hanh-dong": "Hành Động", "co-trang": "Cổ Trang",
+  "tinh-yeu": "Tình Yêu", "kinh-di": "Kinh Dị", "hoat-hinh": "Hoạt Hình",
+  "phieu-luu": "Phiêu Lưu", "hai-huoc": "Hài Hước", "tam-ly": "Tâm Lý",
+  "vo-thuat": "Võ Thuật", "tai-lieu": "Tài Liệu", "gia-dinh": "Gia Đình",
+  "hinh-su": "Hình Sự", "bi-an": "Bí Ẩn", "than-thoai": "Thần Thoại",
+  "co-dien": "Cổ Điển", "chien-tranh": "Chiến Tranh", "am-nhac": "Âm Nhạc",
+  "the-thao": "Thể Thao", "hoc-duong": "Học Đường", "thanh-xuan": "Thanh Xuân"
+};
 
-var PLAIN_HOSTS = [
-    "https://imgpw807.s7n7ue8.com",
-    "https://imgpw807.2u7qzt7.com",
-    "https://img807.hkq57tt.com"
-];
-var ENC_HOSTS = ["gdliren123.com", "u3wwetf.com", "m6qzbb4.com", "bdsy56.com", "gzjsqx.com", "k8b3rsp.com"];
-var BAD_HOSTS = ["imgsu807.hkq57tt.com"];
+var UA = "Mozilla/5.0 (Linux; Android 13; SM-G975F) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36";
+var WINUA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36";
 
-var SES_KEY = "one_vaapp_session_v2";
-var S = null;
+// ---------- Log ----------
+function logIt(m) { try { log("[zophim] " + m); } catch (e) {} }
 
-// =============================================================================
-// NHÓM 1: CẤU HÌNH (Config & Metadata) - 严格遵循 VAAPP Manifest 规范
-// =============================================================================
-
-function getManifest() {
-    return JSON.stringify({
-        "id": "one_video",
-        "name": "ONE 一个",
-        "description": "ONE 一个 · 影视类内容（直连官方接口，游客 token 自动获取）",
-        "version": "2.2.0",
-        "author": "YG / VAAPP",
-        "baseUrl": "https://api.2b37894.com",
-        "iconUrl": "https://wsrv.nl/?url=https://img807.hkq57tt.com/favicon.ico",
-        "isEnabled": true,
-        "isAdult": true,
-        "adblock": true,
-        "type": "MOVIE",
-        "layoutType": "HORIZONTAL",
-        "playerType": "exoplayer",
-        "subtitleCat": false,
-        "debug": false
-    });
+// ---------- HTTP ----------
+function httpGet(url, extra) {
+  var h = { "User-Agent": UA, "Accept": "*/*" };
+  if (extra) { for (var k in extra) { h[k] = extra[k]; } }
+  try {
+    var r = httpRequest(url, { method: "GET", headers: h });
+    return (r && r.body) ? String(r.body) : "";
+  } catch (e) { logIt("httpGet err " + url + " : " + e); return ""; }
 }
 
+// =============================================================================
+// MANIFEST
+// =============================================================================
+function getManifest() {
+  return JSON.stringify({
+    "id": "zophim",
+    "name": "Zophim",
+    "version": "1.3",
+    "author": "alokillgtv",
+    "info": "Zophim — tổng hợp phim (Vietsub / Thuyết Minh), tự dò server khi phát.",
+    "baseUrl": SITE,
+    "iconUrl": "https://vaxplugin.alokillgtv.workers.dev/img/icon2/zophim.png",
+    "isEnabled": true,
+    "isAdult": false,
+    "type": "MOVIE",
+    "layoutType": "VERTICAL",
+    "debug": true,
+    "playerType": "exoplayer"
+  });
+}
+
+// =============================================================================
+// HOME / MENU
+// =============================================================================
 function getHomeSections() {
-    return JSON.stringify([
-        { "slug": "newest", "title": "最新视频", "type": "Horizontal" },
-        { "slug": "hot", "title": "热门视频", "type": "Horizontal" },
-        { "slug": "part_jp", "title": "日本分区", "type": "Horizontal" },
-        { "slug": "part_cn", "title": "国产分区", "type": "Horizontal" },
-        { "slug": "part_us", "title": "欧美分区", "type": "Horizontal" },
-        { "slug": "part_live", "title": "ONE 直播合集", "type": "Grid" }
-    ]);
+  return JSON.stringify([
+    { slug: "cat_Series",        title: "Phim Bộ",           type: "Horizontal" },
+    { slug: "cat_Movie",         title: "Phim Lẻ",           type: "Horizontal" },
+    { slug: "phim-moi",          title: "Phim Mới Cập Nhật", type: "Grid" },
+  ]);
 }
 
 function getPrimaryCategories() {
-    return JSON.stringify([
-        { "name": "最新视频", "slug": "newest" },
-        { "name": "热门视频", "slug": "hot" },
-        { "name": "日本", "slug": "part_jp" },
-        { "name": "国产", "slug": "part_cn" },
-        { "name": "欧美", "slug": "part_us" },
-        { "name": "ONE 直播", "slug": "part_live" },
-        { "name": "今日推荐", "slug": "day" }
-    ]);
+  var out = [];
+  for (var key in GENRE_MAP) {
+    out.push({ name: GENRE_MAP[key], slug: "genre_" + key });
+  }
+  return JSON.stringify(out);
 }
 
 function getFilterConfig() {
-    return JSON.stringify({
-        "category": [
-            { "name": "最新视频", "slug": "newest" },
-            { "name": "热门视频", "slug": "hot" },
-            { "name": "日本", "slug": "part_jp" },
-            { "name": "国产", "slug": "part_cn" },
-            { "name": "欧美", "slug": "part_us" },
-            { "name": "ONE 直播", "slug": "part_live" }
-        ]
-    });
+  try { return JSON.stringify({ category: JSON.parse(getPrimaryCategories()) }); }
+  catch (e) { return JSON.stringify({ category: [] }); }
 }
 
 // =============================================================================
-// NHÓM 2: SINH URL (使用 |data: 传递内部查询参数)
+// URL BUILDERS
 // =============================================================================
-
-function getDummyUrl() {
-    loadSession();
-    return (S && S.host ? S.host : SEED_HOSTS[0]) + "/v2.5/bootstrap";
+function feedUrl(label, page) {
+  var start = (page - 1) * PAGE + 1;
+  var path = label === null ? "/feeds/posts/default" : "/feeds/posts/default/-/" + encodeURIComponent(label);
+  return SITE + path + "?alt=json&max-results=" + PAGE + "&start-index=" + start;
 }
 
 function getUrlList(slug, filtersJson) {
-    try {
-        var page = 1;
-        var path = slug || "newest";
+  var page = 1;
+  try { page = parseInt(JSON.parse(filtersJson || "{}").page, 10) || 1; } catch (e) {}
+  slug = String(slug || "");
 
-        if (filtersJson) {
-            var fixedJson = String(filtersJson).replace(/([{,])\s*([a-zA-Z0-9_]+)\s*:/g, '$1"$2":').replace(/:,/g, ':');
-            try {
-                var filters = JSON.parse(fixedJson);
-                page = parseInt(filters.page, 10) || 1;
-                if (filters.category) {
-                    if (Array.isArray(filters.category) && filters.category.length > 0) {
-                        path = filters.category[0].slug || path;
-                    } else if (typeof filters.category === "string" && filters.category !== "") {
-                        path = filters.category;
-                    }
-                }
-            } catch (e) {}
-        }
-
-        var payload = encodeURIComponent(JSON.stringify({ kind: path, page: page }));
-        return getDummyUrl() + "|data:" + payload;
-    } catch (e) {
-        return getDummyUrl() + "|data:" + encodeURIComponent(JSON.stringify({ kind: "newest", page: 1 }));
-    }
+  if (slug === "phim-moi" || slug === "home" || slug === "") {
+    return feedUrl(null, page);
+  }
+  if (slug.indexOf("cat_") === 0) {
+    return feedUrl(slug.substring(4), page);
+  }
+  if (slug.indexOf("genre_") === 0) {
+    var key = slug.substring(6);
+    var term = GENRE_MAP[key] || key;
+    console.log("Thể Loại URL\n" + API + "/search/" + encodeURIComponent(term) + "/" + page)
+    return "https://example.com?theloai=" + encodeURIComponent(term) + "&page=" + page
+    //return API + "/search/" + encodeURIComponent(term) + "/" + page;
+  }
+  // mặc định coi như từ khoá
+  return API + "/search/" + encodeURIComponent(slug) + "/" + page;
 }
 
 function getUrlSearch(keyword, filtersJson) {
-    try {
-        var page = 1;
-        if (filtersJson) {
-            var fixedJson = String(filtersJson).replace(/([{,])\s*([a-zA-Z0-9_]+)\s*:/g, '$1"$2":').replace(/:,/g, ':');
-            try {
-                var filters = JSON.parse(fixedJson);
-                page = parseInt(filters.page, 10) || 1;
-            } catch (e) {}
-        }
-        var payload = encodeURIComponent(JSON.stringify({ kind: "search", keyword: keyword || "", page: page }));
-        return getDummyUrl() + "|data:" + payload;
-    } catch (e) {
-        return getDummyUrl() + "|data:" + encodeURIComponent(JSON.stringify({ kind: "search", keyword: keyword || "", page: 1 }));
-    }
+  var page = 1;
+  try { page = parseInt(JSON.parse(filtersJson || "{}").page, 10) || 1; } catch (e) {}
+  return API + "/search/" + encodeURIComponent(String(keyword || "")) + "/" + page;
 }
 
 function getUrlDetail(slug, datasend) {
-    var cleanSlug = String(slug || "").split("|")[0];
-    if (/^https?:\/\/.*\.(mp4|m3u8)(\?|$)/i.test(cleanSlug)) {
-        return cleanSlug;
-    }
-    var pipeData = datasend || getPipeData(slug) || cleanSlug;
-    return getDummyUrl() + "|data:" + pipeData;
+  // slug có thể là URL tập phim (ssplay) hoặc slug phim
+  if (slug && String(slug).indexOf("http") === 0) { return String(slug); }
+  // chi tiết: đọc trực tiếp Blogger feed theo tiêu đề (ổn định, không qua proxy)
+  return SITE + "/feeds/posts/default?alt=json&max-results=10&q=" + encodeURIComponent(String(slug || ""));
 }
 
-function getUrlCategories() { return ""; }
-function getUrlCountries() { return ""; }
-function getUrlYears() { return ""; }
+function getUrlCategories() {
+  // URL nhẹ (app chỉ cần fetch cho có, parseCategoriesResponse mới là nơi trả thể loại)
+  return feedUrl(null, 1);
+}
 
 // =============================================================================
-// NHÓM 3: PARSERS (列表、搜索、详情与播放源解析)
+// LIST / SEARCH PARSER
 // =============================================================================
-
-function getPipeData(rawUrl) {
-    if (!rawUrl) return "";
-    var i = String(rawUrl).indexOf("|");
-    if (i < 0) return "";
-    var s = String(rawUrl).substring(i + 1).replace(/^\s+/, "");
-    if (s.toLowerCase().indexOf("data:") === 0) {
-        s = s.substring(5);
-    }
-    return s;
+function extractPoster(content) {
+  var m = String(content || "").match(/<img[^>]+src=["']([^"']+)["']/i);
+  return m ? m[1].replace(/&amp;/g, "&") : "";
+}
+function extractName(content, fallback) {
+  var m = String(content || "").match(/<font[^>]*color=["']?limegreen["']?[^>]*>([^<]+)</i);
+  return m ? m[1].trim() : fallback;
 }
 
-function parseListResponse(html, apiUrl, datasend) {
-    try {
-        bootstrap(false);
-        var rawData = datasend || getPipeData(apiUrl);
-        var params = { kind: "newest", page: 1 };
-        if (rawData) {
-            try {
-                params = JSON.parse(decodeURIComponent(rawData));
-            } catch (e) {}
-        }
-
-        var kind = params.kind || "newest";
-        var page = Math.max(1, parseInt(params.page, 10) || 1);
-        var items = [];
-
-        if (kind === "search") {
-            items = fetchSearchItems(params.keyword, page);
-        } else if (kind === "day") {
-            items = fetchDayItems(page);
-        } else if (kind === "hot") {
-            items = fetchHotItems(page);
-        } else if (kind === "part_live") {
-            items = fetchLiveItems(page);
-        } else if (kind.indexOf("part_") === 0) {
-            var partId = kind.replace("part_", "");
-            items = fetchPartitionItems(partId, page);
-        } else {
-            items = fetchNewestItems(page);
-        }
-
-        return JSON.stringify({
-            "items": items,
-            "pagination": {
-                "currentPage": page,
-                "totalPages": 200
-            }
-        });
-    } catch (e) {
-        console.log("parseListResponse[err]: " + e);
-        return JSON.stringify({
-            "items": [],
-            "pagination": { "currentPage": 1, "totalPages": 1 }
-        });
-    }
+function pageFromUrl(apiUrl) {
+  var m = String(apiUrl || "").match(/start-index=(\d+)/);
+  if (m) { return Math.floor((parseInt(m[1], 10) - 1) / PAGE) + 1; }
+  m = String(apiUrl || "").match(/\/(\d+)\s*$/);
+  if (m) { return parseInt(m[1], 10) || 1; }
+  return 1;
 }
 
-function parseSearchResponse(html, apiUrl, datasend) {
-    return parseListResponse(html, apiUrl, datasend);
+function parseListResponse(html, apiUrl) {
+  console.log("ListUrl\n" + apiUrl);
+  if(apiUrl.indexOf("theloai") > -1){
+    var theloai = getparam(apiUrl,"theloai");
+    var page = getparam(apiUrl,"page");
+    var link = API + "/search/" + encodeURIComponent(theloai) + "/" + page;
+    var res = httpRequest(link, {
+    method: "GET"
+    });
+    console.log("HTML của trang thể loại\n" + res.body.slice(0,500));
+    html = res.body
+  }
+  var items = [];
+  var curPage = pageFromUrl(apiUrl);
+  var totalPages = curPage + 1;
+  var text = String(html || "");
+
+  try {
+    if (text.indexOf("openSearch$totalResults") !== -1) {
+      // ---- Blogger feed JSON ----
+      var j = JSON.parse(text);
+      var entries = (j.feed && j.feed.entry) ? j.feed.entry : [];
+      for (var i = 0; i < entries.length; i++) {
+        var e = entries[i];
+        var slug = e.title ? e.title.$t : "";
+        var c = e.content ? e.content.$t : (e.summary ? e.summary.$t : "");
+        var name = extractName(c, slug);
+        var poster = extractPoster(c);
+        items.push({
+          id: slug,
+          title: name,
+          posterUrl: poster,
+          backdropUrl: poster,
+          quality: "HD",
+          datasend: JSON.stringify({ slug: slug, title: name, posterUrl: poster })
+        });
+      }
+      var tr = j.feed && j.feed.openSearch$totalResults ? parseInt(j.feed.openSearch$totalResults.$t, 10) : 0;
+      totalPages = tr > 0 ? Math.ceil(tr / PAGE) : curPage;
+    } else {
+      // ---- anisrc NDJSON ----
+      var lines = text.split("\n");
+      for (var li = 0; li < lines.length; li++) {
+        var ln = lines[li].trim();
+        if (!ln) { continue; }
+        var o;
+        try { o = JSON.parse(ln); } catch (e2) { continue; }
+        if (!o || !o.slug) { continue; }
+        items.push({
+          id: o.slug,
+          title: o.ten_phim || o.slug,
+          posterUrl: o.poster || "",
+          backdropUrl: o.poster || "",
+          description: o.noi_dung || "",
+          year: o.nam_chieu || "",
+          quality: "HD",
+          episode_current: o.trang_thai || "",
+          datasend: JSON.stringify({
+            slug: o.slug, title: o.ten_phim || o.slug,
+            posterUrl: o.poster || "", description: o.noi_dung || "",
+            year: o.nam_chieu || "", category: o.the_loai || "",
+            status: o.trang_thai || ""
+          })
+        });
+      }
+      totalPages = items.length > 0 ? (curPage + 1) : curPage;
+    }
+  } catch (e) {
+    logIt("parseListResponse err: " + e);
+  }
+
+  return JSON.stringify({
+    items: items,
+    pagination: { currentPage: curPage, totalPages: totalPages, totalItems: items.length, itemsPerPage: PAGE }
+  });
+}
+
+function parseSearchResponse(html, apiUrl) { return parseListResponse(html, apiUrl); }
+
+// =============================================================================
+// DETAIL
+// =============================================================================
+// Lấy danh sách tập {tap,vs,tm} từ nội dung 1 entry Blogger (bảng server list)
+function episodesFromContent(content) {
+  var c = String(content || "");
+  var m = c.match(/<td[^>]*class="[^"]*ALL[^"]*"[^>]*>([\s\S]*?)<\/td>/i);
+  var seg = m ? m[1] : c;
+  var rawLines = seg.replace(/<br\s*\/?>/gi, "\n").replace(/<[^>]+>/g, "").split("\n");
+  var eps = [];
+  for (var k = 0; k < rawLines.length; k++) {
+    var t = rawLines[k].trim();
+    if (!t) { continue; }
+    var parts = t.split("|");
+    if (parts.length < 2) { continue; }
+    var tap = parts[0].trim();
+    if (!/^[A-Za-z0-9]+$/.test(tap)) { continue; }
+    eps.push({ tap: tap, vs: (parts[1] || "").trim(), tm: (parts[2] || "").trim() });
+  }
+  return eps.length ? eps : null;
+}
+
+// Ưu tiên entry có tiêu đề === slug; nếu không có thì entry đầu tiên parse được
+function parseFeedEpisodes(html, slug) {
+  var j;
+  try { j = JSON.parse(html); } catch (e) { return null; }
+  if (!j || !j.feed || !j.feed.entry) { return null; }
+  var entries = j.feed.entry, first = null;
+  for (var i = 0; i < entries.length; i++) {
+    var e = entries[i];
+    var c = e.content ? e.content.$t : (e.summary ? e.summary.$t : "");
+    var eps = episodesFromContent(c);
+    if (!eps) { continue; }
+    if (slug && e.title && e.title.$t === slug) { return eps; }
+    if (!first) { first = eps; }
+  }
+  return first;
+}
+
+// NDJSON anisrc: mỗi dòng là {tap,vs,tm} (URL sẵn)
+function parseNdjsonEpisodes(html) {
+  var eps = [];
+  var lines = String(html || "").split("\n");
+  for (var j = 0; j < lines.length; j++) {
+    var ln = lines[j].trim();
+    if (!ln) { continue; }
+    var o;
+    try { o = JSON.parse(ln); } catch (e) { continue; }
+    if (!o || o.tap === undefined) { continue; }
+    if ((o.vs && o.vs.indexOf("http") === 0) || (o.tm && o.tm.indexOf("http") === 0)) {
+      eps.push({ tap: o.tap, vs: o.vs || "", tm: o.tm || "" });
+    }
+  }
+  return eps.length ? eps : null;
+}
+
+function slugFromUrl(apiUrl) {
+  var s = String(apiUrl || "");
+  var m = s.match(/[?&]q=([^&]+)/);
+  if (m) { try { return decodeURIComponent(m[1]); } catch (e) { return m[1]; } }
+  m = s.match(/\/list\/([^\/\?]+)/);
+  if (m) { return m[1]; }
+  return "";
+}
+
+// Chuẩn hoá id tập về URL ssplay (feed trả id trần, anisrc trả URL sẵn)
+function playUrl(v) {
+  if (!v || v === "-") { return ""; }
+  return v.indexOf("http") === 0 ? v : (SSPLAY + "/v/" + v + ".html");
 }
 
 function parseMovieDetail(html, apiUrl, datasend) {
+  console.log("MovieUrl\n" + apiUrl)
+  var meta = {};
+  try { if (datasend) { meta = JSON.parse(datasend); } } catch (e) {}
+
+  var text = String(html || "");
+  var slug = meta.slug || slugFromUrl(apiUrl) || "";
+
+  var rawEps = parseFeedEpisodes(text, slug);
+  if (!rawEps) { rawEps = parseNdjsonEpisodes(text); }
+  if (!rawEps && slug) {
+    // dự phòng: gọi thẳng API list
+    var lb = httpGet(API + "/list/" + encodeURIComponent(slug));
+    rawEps = parseNdjsonEpisodes(lb);
+  }
+  if (!rawEps) { rawEps = []; }
+
+  var vs = [], tm = [];
+  for (var i = 0; i < rawEps.length; i++) {
+    var p = rawEps[i];
+    var epName = /^\d+$/.test(String(p.tap)) ? ("Tập " + p.tap) : String(p.tap);
+    var v = playUrl(p.vs), t = playUrl(p.tm);
+    if (v) { vs.push({ id: v, name: epName, slug: "vs-" + p.tap }); }
+    if (t) { tm.push({ id: t, name: epName, slug: "tm-" + p.tap }); }
+  }
+
+  var servers = [];
+  if (vs.length > 0) { servers.push({ name: "Vietsub", episodes: vs }); }
+  if (tm.length > 0) { servers.push({ name: "Thuyết Minh", episodes: tm }); }
+
+  var title = meta.title || slug;
+  var id = meta.slug || slug;
+  const data = JSON.parse(html);           // ✅ parse JSON → tự decode \u003C, \u003E, \/
+  const htmlentry = data.feed.entry[0].content.$t;
+  
+  // Regex tách "Nội Dung"
+  const regex = /Nội Dung:\s*<\/b><\/font>\s*([\s\S]*?)<\/td>/i;
+  const match = htmlentry.match(regex);
+  const noiDung = match ? match[1].trim() : null;
+
+
+  
+  return JSON.stringify({
+    id: id,
+    title: title,
+    posterUrl: meta.posterUrl || "",
+    backdropUrl: meta.posterUrl || "",
+    description: noiDung || "",
+    year: meta.year || "",
+    quality: "HD",
+    status: meta.status || "",
+    category: meta.category || "",
+    servers: servers
+  });
+}
+
+// =============================================================================
+// PLAYER  —  Dean Edwards unpacker (chạy thuần JS, không dùng eval)
+// =============================================================================
+function deanUnpack(p, a, c, k) {
+  function enc(x) {
+    return (x < a ? "" : enc(parseInt(x / a, 10))) +
+           ((x = x % a) > 35 ? String.fromCharCode(x + 29) : x.toString(36));
+  }
+  while (c--) {
+    if (k[c]) { p = p.replace(new RegExp("\\b" + enc(c) + "\\b", "g"), k[c]); }
+  }
+  return p;
+}
+
+function unescapePct(s) {
+  return String(s).replace(/%([0-9A-Fa-f]{2})/g, function (m, h) {
+    return String.fromCharCode(parseInt(h, 16));
+  });
+}
+
+function unescapeJs(s) {
+  return String(s).replace(/\\(.)/g, function (m, c) {
+    if (c === "n") { return "\n"; }
+    if (c === "r") { return "\r"; }
+    if (c === "t") { return "\t"; }
+    return c;
+  });
+}
+
+function unpackAll(html) {
+  var out = "";
+  var re = /eval\(function\(p,a,c,k,e,d\)\{[\s\S]*?\}\('((?:[^'\\]|\\.)*)',(\d+),(\d+),'((?:[^'\\]|\\.)*)'\.split\('\|'\)/g;
+  var m;
+  while ((m = re.exec(html))) {
     try {
-        bootstrap(false);
-        var rawId = datasend || getPipeData(apiUrl) || apiUrl;
-        var id = String(rawId).replace(/^one:\/\/a\//, "").split("|")[0].replace(/\/.*$/, "").trim();
+      var p = unescapeJs(m[1]);
+      var r = deanUnpack(p, parseInt(m[2], 10), parseInt(m[3], 10), m[4].split("|"));
+      var um = r.match(/unescape\('([\s\S]*?)'\)/);
+      if (um) { r = unescapePct(um[1]); }
+      out += r + "\n";
+    } catch (e) { logIt("unpack block err: " + e); }
+  }
+  return out;
+}
 
-        var a = callApi("article/detail", { id: id });
-        if (!a) throw new Error("未返回详情: " + id);
+function extractSourceFile(all) {
+  var sm = all.match(/sources\s*:\s*\[\s*\{([\s\S]*?)\}\s*\]/);
+  var hay = sm ? sm[1] : all;
+  var m = hay.match(/["']?file["']?\s*[:=]\s*["']([^"']+)["']/);
+  return m ? m[1].replace(/&amp;/g, "&") : "";
+}
 
-        var cover = bestImage(a);
-        var liveInfo = stripLiveTag(clean(pick(a.title, a.video_name, "ONE #" + id)));
-        var title = liveInfo.title;
+function extractAbyssId(txt) {
+  var m = String(txt || "").match(/abyssplayer\.com\/([A-Za-z0-9]+)/);
+  return m ? m[1] : "";
+}
 
-        // 拼接标签 Markdown 链接
-        var tagArr = [];
-        var rawTags = (a.tag_list && a.tag_list.length) ? a.tag_list : (a.tags || []);
-        for (var ti = 0; ti < rawTags.length; ti++) {
-            var tt = rawTags[ti];
-            var nm = typeof tt === "string" ? tt : (tt && (tt.slug || tt.name || tt.title || tt.tag_name)) || "";
-            nm = clean(nm);
-            if (nm && tagArr.indexOf(nm) < 0) {
-                tagArr.push(nm);
-            }
-        }
+function extractCodes(html) {
+  var codes = [], seen = {};
+  var block = String(html || "");
+  var bm = block.match(/list-server-items[\s\S]*?<\/ul>/i);
+  if (bm) { block = bm[0]; }
+  var re = /[?&]s=([A-Za-z]{1,4})\b/g, m;
+  while ((m = re.exec(block))) {
+    var c = m[1].toUpperCase();
+    if (!seen[c]) { seen[c] = 1; codes.push(c); }
+  }
+  return codes;
+}
 
-        var servers = [];
-        // 如果是多场次直播回放合集
-        if (a.collection_list && a.collection_list.length > 0) {
-            var eps = [];
-            for (var ei = 0; ei < a.collection_list.length; ei++) {
-                var ep = a.collection_list[ei];
-                var epTitle = clean(pick(ep.video_name, ep.title, "第 " + (ep.episode || ei + 1) + " 场"));
-                var epLines = buildVideoLines(ep);
-                var epSlug = "ep-" + (ep.id || (ei + 1));
+// =============================================================================
+// VICDN RESOLVER (port từ vicdn_plugin.js) — nguồn zophim giờ trả tập dạng
+// https://vicdn.cc/tv-<id>-<season>-<ep>. Resolve native -> m3u8 (AES-GCM) + phụ đề.
+// =============================================================================
+var ZP_VICDN = "https://vicdn.cc";
+var ZP_AES_SBOX = [0x63,0x7c,0x77,0x7b,0xf2,0x6b,0x6f,0xc5,0x30,0x01,0x67,0x2b,0xfe,0xd7,0xab,0x76,0xca,0x82,0xc9,0x7d,0xfa,0x59,0x47,0xf0,0xad,0xd4,0xa2,0xaf,0x9c,0xa4,0x72,0xc0,0xb7,0xfd,0x93,0x26,0x36,0x3f,0xf7,0xcc,0x34,0xa5,0xe5,0xf1,0x71,0xd8,0x31,0x15,0x04,0xc7,0x23,0xc3,0x18,0x96,0x05,0x9a,0x07,0x12,0x80,0xe2,0xeb,0x27,0xb2,0x75,0x09,0x83,0x2c,0x1a,0x1b,0x6e,0x5a,0xa0,0x52,0x3b,0xd6,0xb3,0x29,0xe3,0x2f,0x84,0x53,0xd1,0x00,0xed,0x20,0xfc,0xb1,0x5b,0x6a,0xcb,0xbe,0x39,0x4a,0x4c,0x58,0xcf,0xd0,0xef,0xaa,0xfb,0x43,0x4d,0x33,0x85,0x45,0xf9,0x02,0x7f,0x50,0x3c,0x9f,0xa8,0x51,0xa3,0x40,0x8f,0x92,0x9d,0x38,0xf5,0xbc,0xb6,0xda,0x21,0x10,0xff,0xf3,0xd2,0xcd,0x0c,0x13,0xec,0x5f,0x97,0x44,0x17,0xc4,0xa7,0x7e,0x3d,0x64,0x5d,0x19,0x73,0x60,0x81,0x4f,0xdc,0x22,0x2a,0x90,0x88,0x46,0xee,0xb8,0x14,0xde,0x5e,0x0b,0xdb,0xe0,0x32,0x3a,0x0a,0x49,0x06,0x24,0x5c,0xc2,0xd3,0xac,0x62,0x91,0x95,0xe4,0x79,0xe7,0xc8,0x37,0x6d,0x8d,0xd5,0x4e,0xa9,0x6c,0x56,0xf4,0xea,0x65,0x7a,0xae,0x08,0xba,0x78,0x25,0x2e,0x1c,0xa6,0xb4,0xc6,0xe8,0xdd,0x74,0x1f,0x4b,0xbd,0x8b,0x8a,0x70,0x3e,0xb5,0x66,0x48,0x03,0xf6,0x0e,0x61,0x35,0x57,0xb9,0x86,0xc1,0x1d,0x9e,0xe1,0xf8,0x98,0x11,0x69,0xd9,0x8e,0x94,0x9b,0x1e,0x87,0xe9,0xce,0x55,0x28,0xdf,0x8c,0xa1,0x89,0x0d,0xbf,0xe6,0x42,0x68,0x41,0x99,0x2d,0x0f,0xb0,0x54,0xbb,0x16];
+var ZP_AES_RCON = [0x01,0x02,0x04,0x08,0x10,0x20,0x40,0x80,0x1b,0x36];
+var ZP_KEY_BYTES = [0x40,0x49,0x2e,0x85,0x91,0xb3,0xde,0x3b,0xab,0xbc,0xb6,0x7d,0xf2,0x0c,0x36,0xd0,0x10,0xd6,0xaf,0xbd,0x00,0x42,0x18,0x74,0x21,0x73,0xb1,0xf2,0xd0,0x1e,0xce,0xef];
+var ZP_ROUND_KEYS = null;
 
-                if (epLines.length > 0) {
-                    var idsArr = [];
-                    for (var li = 0; li < epLines.length; li++) {
-                        idsArr.push({
-                            "name": epLines[li].name,
-                            "url": epLines[li].url
-                        });
-                    }
-                    eps.push({
-                        "id": epLines[0].url,
-                        "name": epTitle,
-                        "slug": epSlug,
-                        "ids": idsArr
-                    });
-                } else {
-                    eps.push({
-                        "id": String(ep.id) + "|data:" + String(ep.id),
-                        "name": epTitle,
-                        "slug": epSlug
-                    });
-                }
-            }
-            if (eps.length > 0) {
-                servers.push({
-                    "name": "直播回放合集",
-                    "episodes": eps
-                });
-            }
-        }
-
-        // 单部影片的多条 CDN 线路
-        if (servers.length === 0) {
-            var mainLines = buildVideoLines(a);
-            if (mainLines.length > 0) {
-                var singleEps = [];
-                for (var idx = 0; idx < mainLines.length; idx++) {
-                    singleEps.push({
-                        "id": mainLines[idx].url,
-                        "name": mainLines[idx].name,
-                        "slug": "line-" + (idx + 1)
-                    });
-                }
-                servers.push({
-                    "name": "ONE 直连线路",
-                    "episodes": singleEps
-                });
-            }
-        }
-
-        var descBits = [];
-        descBits.push(liveInfo.live ? "直播回放" : modelName(a.model_id));
-        if (a.published_at) descBits.push(String(a.published_at).slice(0, 10));
-        if (a.views) descBits.push("观看 " + a.views);
-        if (a.like_number) descBits.push("赞 " + a.like_number);
-        if (sizeLabel(a.size)) descBits.push(sizeLabel(a.size));
-
-        var bodyDesc = clean(pick(a.description, a.video_name, ""));
-        var fullDesc = descBits.join(" · ") + (bodyDesc ? "\n" + bodyDesc : "");
-
-        var dsec = durationSeconds(a);
-        var yearNum = a.published_at ? (parseInt(String(a.published_at).slice(0, 4), 10) || 2026) : 2026;
-
-        return JSON.stringify({
-            "id": String(a.id),
-            "title": title,
-            "originName": clean(a.video_name || title),
-            "posterUrl": cover,
-            "backdropUrl": cover,
-            "description": fullDesc,
-            "quality": isPreviewOnly(a) ? "预告" : "HD",
-            "year": yearNum,
-            "rating": 8.5,
-            "status": liveInfo.live ? "直播回放" : modelName(a.model_id),
-            "category": tagArr.join(", "),
-            "episode_current": dsec > 0 ? secondsToText(dsec) : "Full",
-            "duration": dsec > 0 ? secondsToText(dsec) : "",
-            "casts": a.author ? clean(a.author) : "",
-            "director": "",
-            "country": "",
-            "lang": "HD",
-            "servers": servers
-        });
-    } catch (e) {
-        console.log("parseMovieDetail[err]: " + e);
-        return JSON.stringify({
-            "id": "error",
-            "title": "加载失败",
-            "description": String(e),
-            "servers": []
-        });
+function zpVicHeaders(referer) {
+  return {
+    "User-Agent": "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36",
+    "Referer": referer || ZP_VICDN + "/",
+    "Origin": ZP_VICDN
+  };
+}
+function zpVicRaw(url, referer) {
+  try {
+    var r = httpRequest(url, { method: "GET", headers: zpVicHeaders(referer), timeout: 15000 });
+    return (r && r.body) ? String(r.body) : "";
+  } catch (e) { logIt("vicdn http err " + e); return ""; }
+}
+function zpVicB64ToBytes(input) {
+  var chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+  var map = {}, c;
+  for (c = 0; c < chars.length; c++) map[chars.charAt(c)] = c;
+  var str = String(input || "").replace(/-/g, "+").replace(/_/g, "/").replace(/[^A-Za-z0-9+/=]/g, "");
+  var out = [], acc = 0, bits = 0, i, ch;
+  for (i = 0; i < str.length; i++) {
+    ch = str.charAt(i);
+    if (ch === "=") break;
+    acc = (acc << 6) | (map[ch] || 0);
+    bits += 6;
+    if (bits >= 8) { bits -= 8; out.push((acc >> bits) & 255); }
+  }
+  return out;
+}
+function zpVicBytesToText(bytes) {
+  var out = "", i = 0, c, cp;
+  while (i < bytes.length) {
+    c = bytes[i++];
+    if (c < 128) out += String.fromCharCode(c);
+    else if (c < 224) out += String.fromCharCode(((c & 31) << 6) | (bytes[i++] & 63));
+    else if (c < 240) out += String.fromCharCode(((c & 15) << 12) | ((bytes[i++] & 63) << 6) | (bytes[i++] & 63));
+    else { cp = ((c & 7) << 18) | ((bytes[i++] & 63) << 12) | ((bytes[i++] & 63) << 6) | (bytes[i++] & 63) - 0x10000; out += String.fromCharCode(0xD800 + (cp >> 10), 0xDC00 + (cp & 1023)); }
+  }
+  return out;
+}
+function zpVicNormalizeBody(raw) {
+  var s = String(raw || "").replace(/^\uFEFF/, "").trim();
+  if (!s) return "";
+  if (s.indexOf("WEBVTT") !== -1 || s.indexOf("-->") !== -1 || s.indexOf("#EXTM3U") === 0 || s.indexOf("<") === 0) return s;
+  var b64 = s;
+  var dm = s.match(/^data:[^,]*;base64,([\s\S]+)$/i);
+  if (dm) b64 = dm[1].trim();
+  if (/^[A-Za-z0-9+/_=\r\n-]+$/.test(b64) && b64.length >= 8) {
+    try { var dec = zpVicBytesToText(zpVicB64ToBytes(b64)).replace(/^\uFEFF/, "").trim(); if (dec) return dec; } catch (e) {}
+  }
+  return s;
+}
+function zpVicSubWord(w) { return ((ZP_AES_SBOX[(w >>> 24) & 255] << 24) | (ZP_AES_SBOX[(w >>> 16) & 255] << 16) | (ZP_AES_SBOX[(w >>> 8) & 255] << 8) | ZP_AES_SBOX[w & 255]) >>> 0; }
+function zpVicExpandKey(key) {
+  var w = [], i;
+  for (i = 0; i < 8; i++) w[i] = ((key[4 * i] << 24) | (key[4 * i + 1] << 16) | (key[4 * i + 2] << 8) | key[4 * i + 3]) >>> 0;
+  for (i = 8; i < 60; i++) {
+    var t = w[i - 1];
+    if (i % 8 === 0) t = (zpVicSubWord(((t << 8) | (t >>> 24)) >>> 0) ^ ((ZP_AES_RCON[i / 8 - 1] || 0) << 24)) >>> 0;
+    else if (i % 8 === 4) t = zpVicSubWord(t);
+    w[i] = (w[i - 8] ^ t) >>> 0;
+  }
+  return w;
+}
+function zpVicEncBlock(block, w) {
+  var st = block.slice();
+  function addRoundKey(round) { for (var c = 0; c < 4; c++) { var word = w[round * 4 + c]; for (var r = 0; r < 4; r++) st[4 * c + r] ^= (word >>> (24 - 8 * r)) & 255; } }
+  function subBytes() { for (var i = 0; i < 16; i++) st[i] = ZP_AES_SBOX[st[i]]; }
+  function shiftRows() { var cp = st.slice(); for (var r = 1; r < 4; r++) for (var c = 0; c < 4; c++) st[4 * c + r] = cp[4 * ((c + r) % 4) + r]; }
+  function xt(a) { return ((a << 1) ^ ((a & 0x80) ? 0x1b : 0)) & 255; }
+  function mix() { for (var c = 0; c < 4; c++) { var a0 = st[4*c], a1 = st[4*c+1], a2 = st[4*c+2], a3 = st[4*c+3]; var x0 = xt(a0), x1 = xt(a1), x2 = xt(a2), x3 = xt(a3); st[4*c] = x0 ^ (x1 ^ a1) ^ a2 ^ a3; st[4*c+1] = a0 ^ x1 ^ (x2 ^ a2) ^ a3; st[4*c+2] = a0 ^ a1 ^ x2 ^ (x3 ^ a3); st[4*c+3] = (x0 ^ a0) ^ a1 ^ a2 ^ x3; } }
+  addRoundKey(0);
+  for (var round = 1; round < 14; round++) { subBytes(); shiftRows(); mix(); addRoundKey(round); }
+  subBytes(); shiftRows(); addRoundKey(14);
+  return st;
+}
+function zpVicDecryptAesGcmJs(ivHex, payloadB64) {
+  try {
+    var iv = [];
+    for (var h = 0; h < ivHex.length; h += 2) iv.push(parseInt(ivHex.substr(h, 2), 16) & 255);
+    var all = zpVicB64ToBytes(payloadB64);
+    if (iv.length !== 12 || all.length <= 16) return "";
+    var cipher = all.slice(0, all.length - 16);
+    if (!ZP_ROUND_KEYS) ZP_ROUND_KEYS = zpVicExpandKey(ZP_KEY_BYTES);
+    var counter = iv.concat([0, 0, 0, 1]);
+    var plain = [];
+    for (var off = 0; off < cipher.length; off += 16) {
+      var n = (((counter[12] << 24) | (counter[13] << 16) | (counter[14] << 8) | counter[15]) + 1) >>> 0;
+      counter[12] = (n >>> 24) & 255; counter[13] = (n >>> 16) & 255; counter[14] = (n >>> 8) & 255; counter[15] = n & 255;
+      var stream = zpVicEncBlock(counter, ZP_ROUND_KEYS);
+      for (var i = 0; i < 16 && off + i < cipher.length; i++) plain.push(cipher[off + i] ^ stream[i]);
     }
+    return zpVicBytesToText(plain).trim();
+  } catch (e) { return ""; }
+}
+function zpVicB64(value) { try { return btoa(unescape(encodeURIComponent(value))); } catch (e) { return ""; } }
+function zpVicHexB64(hex) { var raw = ""; for (var i = 0; i < hex.length; i += 2) raw += String.fromCharCode(parseInt(hex.substr(i, 2), 16)); return zpVicB64(raw); }
+function zpVicDecryptPlaylist(raw) {
+  var text = zpVicNormalizeBody(raw);
+  if (text.indexOf("#ENC-AESGCM") < 0) return text;
+  var iv = text.match(/#ENC-AESGCM;iv=([0-9a-f]+)/i);
+  if (!iv) return "";
+  var lines = text.split(/\r?\n/), payload = "", collecting = false;
+  for (var i = 0; i < lines.length; i++) {
+    if (lines[i].indexOf("#EXT-X-B65") === 0) { collecting = true; continue; }
+    if (collecting && lines[i].trim()) payload += lines[i].trim();
+  }
+  if (!payload) return "";
+  var decrypt = null;
+  if (typeof AppCrypto !== "undefined" && typeof AppCrypto.decryptAesGcm === "function") decrypt = AppCrypto.decryptAesGcm;
+  else if (typeof _vaCrypto !== "undefined" && typeof _vaCrypto.decryptAesGcm === "function") decrypt = _vaCrypto.decryptAesGcm;
+  else if (typeof decryptAesGcm === "function") decrypt = decryptAesGcm;
+  if (decrypt) {
+    try { var res = String(decrypt(zpVicB64("vicdn_cc_key"), zpVicHexB64(iv[1]), payload) || "").trim(); if (res.indexOf("#EXTM3U") === 0 || res.indexOf("WEBVTT") !== -1) return res; } catch (e) {}
+  }
+  return zpVicDecryptAesGcmJs(iv[1], payload);
+}
+function zpVicUnpackPlayer(html) {
+  var matches = String(html || "").match(/eval\(function\(p,a,c,k,e,d\)\{[\s\S]*?<\/script>/gi) || [];
+  if (!matches.length) return "";
+  var out = [];
+  for (var i = 0; i < matches.length; i++) {
+    var expr = matches[i].replace(/<\/script>\s*$/i, "");
+    try { expr = expr.replace(/^eval\(/, "(").replace(/\);\s*$/, ")"); var up = new Function("return " + expr + ";")(); if (up) out.push(up); } catch (e) {}
+  }
+  return out.join("\n");
+}
+function zpVicFixUrl(u) {
+  if (!u) return u;
+  var s = String(u);
+  s = s.replace(/\\\//g, "/");              // JSON escape \/ -> /
+  s = s.replace(/\\u0026/gi, "&");
+  s = s.replace(/\\u003d/gi, "=");
+  s = s.replace(/\\u003f/gi, "?");
+  return s.trim();
+}
+function zpVicTrackSub(source, suffix) {
+  var escaped = String(suffix || "").replace(/\./g, "\\.");
+  var re = new RegExp("https:\\\\?\\/\\\\?\\/vicdn\\.cc\\\\?\\/vtt\\\\?\\/[^'\"\\s]+" + escaped, "i");
+  var m = String(source || "").match(re);
+  return m ? zpVicFixUrl(m[0]) : "";
+}
+function zpVicAudioSource(source, key, tmKey) {
+  var text = String(source || "");
+  var svKey = tmKey || (key === "male" ? "tm2" : (key === "female" ? "tm1" : "raw"));
+  var reSv = new RegExp("['\"]" + svKey + "['\"]\\s*:\\s*\\{\\s*['\"]file['\"]\\s*:\\s*['\"]([^'\"]*)['\"]", "i");
+  var mSv = text.match(reSv);
+  if (mSv && mSv[1]) return zpVicFixUrl(mSv[1]);
+  var re = new RegExp("AUDIO_SOURCES\\s*\\.\\s*" + key + "\\s*=\\s*['\"]([^'\"]+)['\"]", "i");
+  var m = text.match(re);
+  if (m) return zpVicFixUrl(m[1]);
+  re = new RegExp("AUDIO_SOURCES\\s*\\[\\s*['\"]" + key + "['\"]\\s*\\]\\s*=\\s*['\"]([^'\"]+)['\"]", "i");
+  m = text.match(re);
+  return m ? zpVicFixUrl(m[1]) : "";
+}
+function zpVicFindAudio(source, key) {
+  var urls = String(source || "").match(/https:\\\\?\/\\\\?\/vicdn\.cc\\\\?\/hls\\\\?\/x\d+\\\\?\/[^'"\s]+/gi) || [];
+  var wanted = key === "male" ? /^x3/i : (key === "female" ? /^x2/i : /^x1/i);
+  for (var i = 0; i < urls.length; i++) {
+    var code = urls[i].match(/\/hls\/(x\d+)\//i);
+    if (code && wanted.test(code[1])) return zpVicFixUrl(urls[i]);
+  }
+  return key === "original" && urls.length ? zpVicFixUrl(urls[0]) : "";
+}
+function zpVicCheckVtt(subUrl, playerUrl) {
+  if (!subUrl) return false;
+  try {
+    var r = httpRequest(subUrl, { method: "GET", headers: zpVicHeaders(playerUrl), timeout: 6000 });
+    if (!r || !r.body) return false;
+    var raw = String(r.body).trim();
+    if (raw.indexOf("V0VCVlRU") === 0) return true;
+    var body = zpVicNormalizeBody(raw);
+    if (body.indexOf("#ENC-AESGCM") !== -1) body = zpVicDecryptPlaylist(body);
+    return body.indexOf("WEBVTT") !== -1 || body.indexOf("-->") !== -1;
+  } catch (e) { return false; }
+}
+// Resolve trang player vicdn (URL https://vicdn.cc/tv-... hoặc prefetchedHtml là chính trang đó)
+function zpVicResolve(inputUrl, prefetchedHtml) {
+  try {
+    var s = String(inputUrl || "");
+    var htmlStr = String(prefetchedHtml || "");
+    var isVicdnHtml = htmlStr && /AUDIO_SOURCES|eval\(function\(p,a,c,k,e,d\)/.test(htmlStr);
+    var m = s.match(/vicdn\.cc\/(?:api\/info\/)?(tv-\d+-\d+)(?:-(\d+))?/i);
+
+    // Xác định baseKey/epNum: ưu tiên URL, fallback bóc từ html
+    var baseKey = "", epNum = "1", playerUrl = "";
+    if (m) {
+      baseKey = m[1]; epNum = m[2] || "1";
+      playerUrl = ZP_VICDN + "/" + baseKey + "-" + epNum;
+    }
+    if (!isVicdnHtml && !m) return null;
+
+    var pageHtml = isVicdnHtml ? htmlStr : zpVicRaw(playerUrl, playerUrl);
+    if (!pageHtml) return null;
+    var unpacked = zpVicUnpackPlayer(pageHtml);
+
+    // Nếu chưa có baseKey (html-only), thử bóc từ unpacked/HTML qua AUDIO url hoặc key
+    if (!baseKey) {
+      var kv = (unpacked + " " + pageHtml).match(/(tv-\d+-\d+)-(\d+)/i);
+      if (kv) { baseKey = kv[1]; epNum = kv[2]; }
+    }
+    if (!playerUrl) playerUrl = baseKey ? (ZP_VICDN + "/" + baseKey + "-" + epNum) : (ZP_VICDN + "/");
+    if (!baseKey) baseKey = "tv-unknown-1";
+
+    var source = zpVicAudioSource(unpacked, "original", "raw") || zpVicFindAudio(unpacked, "original");
+    if (!source) { logIt("vicdn: no audio source"); return null; }
+    var playlist = zpVicRaw(source, playerUrl);
+    if (!playlist) { logIt("vicdn: playlist http fail"); return null; }
+    var clear = zpVicDecryptPlaylist(zpVicNormalizeBody(playlist));
+    if (!clear || clear.indexOf("#EXTM3U") !== 0) { logIt("vicdn: decrypt fail"); return null; }
+    var videoKey = baseKey + "-" + epNum;
+    var trackVi = zpVicTrackSub(unpacked, "-vi.vtt") || (ZP_VICDN + "/vtt/" + videoKey + "-vi.vtt");
+    var trackEn = zpVicTrackSub(unpacked, "-en.vtt") || (ZP_VICDN + "/vtt/" + videoKey + "-en.vtt");
+    var subs = [];
+    if (zpVicCheckVtt(trackVi, playerUrl)) subs.push({ url: trackVi, lang: "Vietsub", mimeType: "text/vtt" });
+    if (zpVicCheckVtt(trackEn, playerUrl)) subs.push({ url: trackEn, lang: "English", mimeType: "text/vtt" });
+    logIt("vicdn OK " + videoKey + " subs=" + subs.length);
+    return { url: source, m3u8Content: clear, baseUrl: source, mimeType: "application/x-mpegURL", isEmbed: false, headers: zpVicHeaders(playerUrl), subtitles: subs };
+  } catch (e) { logIt("vicdn resolve err " + e); return null; }
+}
+
+// Thử 1 trang player -> trả {kind:"m3u8"|"abyss", ...} hoặc null
+function tryCandidate(html, referer, allowAbyss) {
+  try {
+    if (!html) { return null; }
+    var ab = extractAbyssId(html);
+    if (ab && allowAbyss) { return { kind: "abyss", id: ab }; }
+
+    var all = unpackAll(html);
+    var ab2 = extractAbyssId(all);
+    if (ab2 && allowAbyss) { return { kind: "abyss", id: ab2 }; }
+
+    var f = extractSourceFile(all);
+    if (!f) { return null; }
+
+    var full = f.indexOf("http") === 0 ? f : (SSPLAY + (f.charAt(0) === "/" ? "" : "/") + f);
+    var body = httpGet(full, { "Referer": referer, "Origin": SSPLAY });
+    if (body && body.indexOf("#EXTM3U") === 0 && body.length > 40) {
+      return { kind: "m3u8", url: full, referer: referer };
+    }
+    return null;
+  } catch (e) { logIt("tryCandidate err: " + e); return null; }
+}
+
+function resolvePlay(id, prefetchedHtml, prefetchedUrl) {
+  if (!id) { return null; }
+  var ssplayUrl = SSPLAY + "/v/" + id + ".html";
+
+  // 1. Trang mặc định (app đã fetch sẵn)
+  var r = tryCandidate(prefetchedHtml, prefetchedUrl || ssplayUrl, true);
+  if (r) { return r; }
+
+  // 2. Dò từng sub-server trong danh sách
+  var codes = extractCodes(prefetchedHtml);
+  if (!codes.length) { codes = ["SU", "SG", "ST", "CF"]; }
+  logIt("sub-servers: " + codes.join(","));
+  for (var i = 0; i < codes.length; i++) {
+    var code = codes[i];
+    var pageUrl = ssplayUrl + "?s=" + code;
+    var html = httpGet(pageUrl, { "Referer": ssplayUrl });
+    var rr = tryCandidate(html, pageUrl, code === "HY");
+    if (rr) { return rr; }
+  }
+
+  // 3. Dự phòng cuối: thử HY nếu chưa có
+  if (codes.indexOf("HY") < 0) {
+    var hyUrl = ssplayUrl + "?s=HY";
+    var hyHtml = httpGet(hyUrl, { "Referer": ssplayUrl });
+    var ab = extractAbyssId(hyHtml) || extractAbyssId(unpackAll(hyHtml));
+    if (ab) { return { kind: "abyss", id: ab }; }
+  }
+  return null;
 }
 
 function parseDetailResponse(html, apiUrl, datasend) {
-    try {
-        var cleanUrl = String(apiUrl || "").split("|")[0];
-        if (/^https?:\/\/.*\.(mp4|m3u8)(\?|$)/i.test(cleanUrl)) {
-            var isHls = /\.m3u8(\?|$)/i.test(cleanUrl);
-            return JSON.stringify({
-                "url": cleanUrl,
-                "isEmbed": false,
-                "mimeType": isHls ? "application/x-mpegURL" : "video/mp4",
-                "headers": {
-                    "User-Agent": UA
-                },
-                "subtitles": []
-            });
-        }
+  var url = String(apiUrl || "");
+  var cleanUrl = url.replace(/\|.*$/, "");
+  var htmlStr = String(html || "");
+  var isVicdnHtml = /AUDIO_SOURCES|eval\(function\(p,a,c,k,e,d\)/.test(htmlStr);
 
-        bootstrap(false);
-        var rawId = datasend || getPipeData(apiUrl) || cleanUrl;
-        var id = String(rawId).replace(/^one:\/\/a\//, "").split("|")[0].trim();
-        var a = callApi("article/detail", { id: id });
-        var lines = buildVideoLines(a);
+  logIt("apiUrl=" + cleanUrl + " | htmlLen=" + htmlStr.length + " | vicdnHtml=" + isVicdnHtml);
 
-        if (lines.length > 0) {
-            var streamUrl = lines[0].url;
-            var isM3u8 = /\.m3u8(\?|$)/i.test(streamUrl);
-            return JSON.stringify({
-                "url": streamUrl,
-                "isEmbed": false,
-                "mimeType": isM3u8 ? "application/x-mpegURL" : "video/mp4",
-                "headers": {
-                    "User-Agent": UA
-                },
-                "subtitles": []
-            });
-        }
+  // ⭐ Nguồn zophim mới: URL có vicdn.cc, HOẶC html là trang player vicdn,
+  // HOẶC apiUrl chứa path tv-<id>-<season>-<ep> (app join nhầm host blogspot).
+  var tvPath = cleanUrl.match(/(tv-\d+-\d+-\d+)/i);
+  if (/vicdn\.cc/i.test(cleanUrl) || isVicdnHtml || tvPath) {
+    var vicdnUrl = /vicdn\.cc/i.test(cleanUrl)
+      ? cleanUrl
+      : (tvPath ? (ZP_VICDN + "/" + tvPath[1]) : cleanUrl);
+    logIt("=> vicdn branch url=" + vicdnUrl);
+    var vr = zpVicResolve(vicdnUrl, html);
+    if (vr) { return JSON.stringify(vr); }
+    logIt("vicdn resolve FAILED, fallback ssplay");
+  }
 
-        throw new Error("未找到可用视频源");
-    } catch (e) {
-        console.log("parseDetailResponse[err]: " + e);
-        return JSON.stringify({
-            "url": "",
-            "isEmbed": false,
-            "headers": {},
-            "subtitles": []
-        });
-    }
-}
+  var id = "";
+  var m = cleanUrl.match(/ssplay\.net\/v\/(\d+)/);
+  if (m) { id = m[1]; }
+  if (!id) { var m2 = cleanUrl.match(/\/(\d+)\.html/); if (m2) { id = m2[1]; } }
 
-function parseCategoriesResponse(html) { return getPrimaryCategories(); }
-function parseCountriesResponse(html) { return "[]"; }
-function parseYearsResponse(html) { return "[]"; }
+  logIt("play id=" + id);
 
-// =============================================================================
-// 业务逻辑与月度分区数据抓取
-// =============================================================================
+  var res = resolvePlay(id, html, cleanUrl);
 
-var VIDEO_MODELS = [6, 3];
-
-function fetchMonthPage(model, offset, page, size, sortMode) {
-    try {
-        var arr = callApi("article/discovery", {
-            model_id: model,
-            published_at: monthStart(offset),
-            page: page,
-            size: size,
-            sort: sortMode || "published_at"
-        });
-        return arr || [];
-    } catch (e) {
-        return [];
-    }
-}
-
-function fetchNewestItems(page) {
-    var offset = page - 1; // 页码对应月份回溯（第1页=当月，第2页=上月...）
-    var label = monthLabel(offset);
-    var combined = [];
-    var seen = {};
-
-    for (var m = 0; m < VIDEO_MODELS.length; m++) {
-        var list = fetchMonthPage(VIDEO_MODELS[m], offset, 1, 60, "published_at");
-        for (var i = 0; i < list.length; i++) {
-            var it = list[i];
-            var id = String(it.id);
-            if (seen[id] || isPreviewOnly(it)) continue;
-            seen[id] = 1;
-            combined.push(it);
-        }
-    }
-
-    combined.sort(function (x, y) {
-        return String(y.published_at || "").localeCompare(String(x.published_at || ""));
+  if (res && res.kind === "abyss") {
+    logIt("=> abysscdn " + res.id);
+    return JSON.stringify({
+      url: "https://abysscdn.com/?v=" + res.id,
+      mimeType: "video/mp4",
+      isEmbed: false,
+      headers: { "User-Agent": WINUA },
+      subtitles: []
     });
-
-    var out = [];
-    for (var k = 0; k < combined.length; k++) {
-        out.push(toVaappItem(combined[k], label));
-    }
-    return out;
-}
-
-function fetchHotItems(page) {
-    var offset = page - 1;
-    var label = monthLabel(offset) + "热门";
-    var combined = [];
-    var seen = {};
-
-    for (var m = 0; m < VIDEO_MODELS.length; m++) {
-        var list = fetchMonthPage(VIDEO_MODELS[m], offset, 1, 60, "like_number");
-        for (var i = 0; i < list.length; i++) {
-            var it = list[i];
-            var id = String(it.id);
-            if (seen[id] || isPreviewOnly(it)) continue;
-            seen[id] = 1;
-            combined.push(it);
-        }
-    }
-
-    combined.sort(function (x, y) {
-        return (parseInt(y.like_number, 10) || 0) - (parseInt(x.like_number, 10) || 0);
+  }
+  if (res && res.kind === "m3u8") {
+    logIt("=> m3u8 " + res.url);
+    return JSON.stringify({
+      url: res.url,
+      mimeType: "application/x-mpegURL",
+      isEmbed: false,
+      headers: { "User-Agent": UA, "Referer": res.referer, "Origin": SSPLAY },
+      subtitles: []
     });
+  }
 
-    var out = [];
-    for (var k = 0; k < combined.length; k++) {
-        out.push(toVaappItem(combined[k], label));
-    }
-    return out;
-}
-
-function fetchPartitionItems(partId, page) {
-    var offset = page - 1;
-    var label = monthLabel(offset);
-    var combined = [];
-    var seen = {};
-
-    for (var m = 0; m < VIDEO_MODELS.length; m++) {
-        var list = fetchMonthPage(VIDEO_MODELS[m], offset, 1, 100, "published_at");
-        for (var i = 0; i < list.length; i++) {
-            var it = list[i];
-            var id = String(it.id);
-            if (seen[id] || isPreviewOnly(it)) continue;
-            if (classifyPart(it) !== partId) continue;
-            seen[id] = 1;
-            combined.push(it);
-        }
-    }
-
-    combined.sort(function (x, y) {
-        return String(y.published_at || "").localeCompare(String(x.published_at || ""));
-    });
-
-    var out = [];
-    for (var k = 0; k < combined.length; k++) {
-        out.push(toVaappItem(combined[k], label));
-    }
-    return out;
-}
-
-function fetchLiveItems(page) {
-    var arr = callApi("article/search", {
-        keyword: "ONE直播",
-        model_id: 0,
-        series_category: 0,
-        page: page,
-        size: 24
-    }) || [];
-
-    var out = [];
-    for (var i = 0; i < arr.length; i++) {
-        if (isPreviewOnly(arr[i])) continue;
-        out.push(toVaappItem(arr[i], "直播合集"));
-    }
-    return out;
-}
-
-function fetchSearchItems(keyword, page) {
-    var kw = clean(keyword);
-    if (!kw) return [];
-    var arr = callApi("article/search", {
-        keyword: kw,
-        model_id: 0,
-        series_category: 0,
-        page: page,
-        size: 24
-    }) || [];
-
-    var out = [];
-    for (var i = 0; i < arr.length; i++) {
-        out.push(toVaappItem(arr[i], "搜索"));
-    }
-    return out;
-}
-
-function fetchDayItems(page) {
-    if (page > 1) return [];
-    var date = todayStr();
-    try {
-        var last = callApi("article/last/date", null);
-        if (last && last.date) date = String(last.date).slice(0, 10);
-    } catch (e) {}
-
-    var data = callApi("article/day", { published_at: date });
-    var info = (data && data.info) || [];
-    var out = [];
-    for (var i = 0; i < info.length; i++) {
-        out.push(toVaappItem(info[i], date));
-    }
-    return out;
-}
-
-function toVaappItem(a, prefixLabel) {
-    var id = String(a.id);
-    var cover = bestImage(a);
-    var liveInfo = stripLiveTag(clean(pick(a.title, a.video_name, "ONE #" + id)));
-    var sec = durationSeconds(a);
-    var durText = sec > 0 ? secondsToText(sec) : (liveInfo.live ? "直播回放" : modelName(a.model_id));
-    var qualText = sizeLabel(a.size) || (liveInfo.live ? "LIVE" : modelName(a.model_id));
-
-    return {
-        "id": id + "|data:" + id,
-        "title": liveInfo.title,
-        "posterUrl": cover,
-        "backdropUrl": cover,
-        "quality": qualText,
-        "episode_current": durText,
-        "year": a.published_at ? (parseInt(String(a.published_at).slice(0, 4), 10) || 2026) : 2026,
-        "lang": prefixLabel || ""
-    };
+  logIt("KHÔNG resolve được link id=" + id);
+  return JSON.stringify({ url: "", isEmbed: false, headers: {}, subtitles: [] });
 }
 
 // =============================================================================
-// 会话管理与同步 HTTP 通信 (适配 VAAPP httpRequest & localStorage)
+// CÁC HÀM TÙY CHỌN (để app không báo thiếu)
 // =============================================================================
-
-function loadSession() {
-    if (S) return S;
-    var raw = null;
-    try { raw = localStorage.getItem(SES_KEY); } catch (e) { raw = null; }
-    if (typeof raw === "string" && raw) {
-        try {
-            var saved = JSON.parse(raw);
-            if (saved && saved.token) {
-                S = saved;
-                return S;
-            }
-        } catch (e) {}
-    }
-    S = {
-        uuid: makeUuid(),
-        host: "",
-        token: "",
-        api: [],
-        image: [],
-        resource: [],
-        fimg: [],
-        video: [],
-        video_hls: [],
-        audio: [],
-        vplay: [],
-        vdl: [],
-        audl: [],
-        ts: 0
-    };
-    return S;
-}
-
-function saveSession() {
-    try { localStorage.setItem(SES_KEY, JSON.stringify(S)); } catch (e) {}
-}
-
-function applyDomains(domain) {
-    if (!domain) return;
-    if (domain.api && domain.api.length) S.api = domain.api.slice();
-    if (domain.image && domain.image.length) S.image = domain.image.slice();
-    if (domain.resource && domain.resource.length) S.resource = domain.resource.slice();
-    if (domain.flutter_img && domain.flutter_img.length) S.fimg = domain.flutter_img.slice();
-    if (domain.video && domain.video.length) S.video = domain.video.slice();
-    if (domain.video_hls && domain.video_hls.length) S.video_hls = domain.video_hls.slice();
-    if (domain.audio && domain.audio.length) S.audio = domain.audio.slice();
-    if (domain.flutter_video_play && domain.flutter_video_play.length) S.vplay = domain.flutter_video_play.slice();
-    if (domain.flutter_video_download && domain.flutter_video_download.length) S.vdl = domain.flutter_video_download.slice();
-    if (domain.audio_download && domain.audio_download.length) S.audl = domain.audio_download.slice();
-}
-
-function hostCandidates() {
-    var list = [];
-    if (S && S.host) list.push(S.host);
-    if (S && S.api) {
-        for (var i = 0; i < S.api.length; i++) {
-            if (list.indexOf(S.api[i]) < 0) list.push(S.api[i]);
-        }
-    }
-    for (var j = 0; j < SEED_HOSTS.length; j++) {
-        if (list.indexOf(SEED_HOSTS[j]) < 0) list.push(SEED_HOSTS[j]);
-    }
-    return list;
-}
-
-function buildHeaders(token) {
-    var ts = Math.floor(Date.now() / 1000);
-    var sign = md5Hex(md5Hex("0.0.0.0.3." + ts + ".." + S.uuid) + SIGN_SALT);
-    return {
-        "platform": "3",
-        "uuid": S.uuid,
-        "timestamp": String(ts),
-        "token": token === undefined ? (S.token || "") : token,
-        "app-version": APP_VERSION,
-        "sign": sign,
-        "user-key": "",
-        "ip": "0.0.0.0",
-        "User-Agent": UA,
-        "Accept": "*/*",
-        "Content-Type": "application/x-www-form-urlencoded"
-    };
-}
-
-function parsePayload(text) {
-    if (text === null || text === undefined) return null;
-    var str = typeof text === "string" ? text : JSON.stringify(text);
-    str = str.trim();
-    if (!str) return null;
-    if (str.charAt(0) === "{") {
-        try { return JSON.parse(str); } catch (e) { return null; }
-    }
-    var plain = "";
-    try { plain = aesDecryptCbc(APP_KEY, APP_IV, str); } catch (e) { plain = ""; }
-    if (!plain) return null;
-    try { return JSON.parse(plain); } catch (e) { return null; }
-}
-
-function postRaw(host, path, params, token) {
-    var body = "";
-    var qs = encQuery(params);
-    if (qs) body = aesEncryptCbcBase64(APP_KEY, APP_IV, qs);
-    var url = host + "/v2.5/" + path;
-    var resp = httpRequest(url, {
-        method: "POST",
-        headers: buildHeaders(token),
-        body: body
-    });
-    if (!resp || !resp.body) return null;
-    return parsePayload(resp.body);
-}
-
-function bootstrap(force) {
-    loadSession();
-    if (!force && S.token && S.host) return S;
-    var hosts = hostCandidates();
-    var lastErr = null;
-    for (var i = 0; i < hosts.length; i++) {
-        try {
-            var json = postRaw(hosts[i], "bootstrap", null, "");
-            if (json && json.code === 200 && json.data) {
-                var user = json.data.user || {};
-                S.host = hosts[i];
-                S.token = user.token || "";
-                applyDomains(json.data.domain);
-                S.ts = Date.now();
-                saveSession();
-                return S;
-            }
-            lastErr = new Error("bootstrap " + (json && json.code));
-        } catch (e) {
-            lastErr = e;
-        }
-    }
-    throw lastErr || new Error("ONE 初始化失败");
-}
-
-function callApi(path, params) {
-    loadSession();
-    var retried = false;
-    var bootstrapped = !!S.token;
-    for (var attempt = 0; attempt < 2; attempt++) {
-        var hosts = hostCandidates();
-        var lastErr = null;
-        for (var i = 0; i < hosts.length; i++) {
-            try {
-                var json = postRaw(hosts[i], path, params);
-                if (!json) { lastErr = new Error("empty response"); continue; }
-                if (json.code === 200) {
-                    S.host = hosts[i];
-                    saveSession();
-                    return json.data;
-                }
-                if (json.code === 401) {
-                    lastErr = new Error("401 " + (json.message || ""));
-                    break;
-                }
-                throw new Error("ONE " + json.code + " " + (json.message || ""));
-            } catch (e) {
-                lastErr = e;
-            }
-        }
-        if (!retried && (String(lastErr && lastErr.message || "").indexOf("401") >= 0 || !bootstrapped)) {
-            retried = true;
-            bootstrap(true);
-            bootstrapped = true;
-            continue;
-        }
-        throw lastErr || new Error("ONE 请求失败");
-    }
-    throw new Error("ONE 请求失败");
-}
-
-// =============================================================================
-// 媒体地址与地区分类工具
-// =============================================================================
-
-function hostIsBad(h) {
-    for (var i = 0; i < BAD_HOSTS.length; i++) {
-        if (String(h).indexOf(BAD_HOSTS[i]) >= 0) return true;
-    }
-    return false;
-}
-
-function imgHosts() {
-    var list = [];
-    function add(arr) {
-        if (!arr) return;
-        for (var i = 0; i < arr.length; i++) {
-            var h = String(arr[i] || "").replace(/\/+$/, "");
-            if (!h || list.indexOf(h) >= 0 || hostIsBad(h)) continue;
-            list.push(h);
-        }
-    }
-    if (S) { add(S.fimg); add(S.resource); }
-    add(PLAIN_HOSTS);
-    return list;
-}
-
-function pathOf(url) {
-    var m = String(url || "").match(/^https?:\/\/[^\/]+(\/.*)$/);
-    return m ? m[1] : String(url || "");
-}
-
-function pickImgHost(p) {
-    var hosts = imgHosts();
-    if (!hosts.length) return "https://img807.hkq57tt.com";
-    var h = 0;
-    for (var i = 0; i < p.length; i++) h = (h * 31 + p.charCodeAt(i)) >>> 0;
-    return hosts[h % hosts.length];
-}
-
-function gifToJpeg(url) {
-    if (!/\.gif(\?|$)/i.test(String(url))) return url;
-    return "https://wsrv.nl/?url=" + encodeURIComponent(url) + "&output=jpg&w=520";
-}
-
-function absImage(path) {
-    if (!path) return "";
-    var p = String(path);
-    if (/^https?:\/\//.test(p)) {
-        for (var i = 0; i < ENC_HOSTS.length; i++) {
-            if (p.indexOf(ENC_HOSTS[i]) >= 0) return pickImgHost(pathOf(p)) + pathOf(p);
-        }
-        return p;
-    }
-    return pickImgHost(p) + (p.charAt(0) === "/" ? "" : "/") + p;
-}
-
-function bestImage(a) {
-    if (!a) return "";
-    var cands = [a.thumbnail, a.thumb, a.video_cover, a.cover, a.thumb_tiny];
-    if (a.multi_pic_thumbnail && a.multi_pic_thumbnail.length) cands = cands.concat(a.multi_pic_thumbnail);
-    if (a.thumbnail_list && a.thumbnail_list.length) cands = cands.concat(a.thumbnail_list);
-    var gif = "";
-    for (var i = 0; i < cands.length; i++) {
-        var u = absImage(cands[i]);
-        if (!u) continue;
-        if (/\.gif(\?|$)/i.test(u)) {
-            if (!gif) gif = u;
-            continue;
-        }
-        return u;
-    }
-    return gif ? gifToJpeg(gif) : "";
-}
-
-function videoHosts() {
-    var list = [];
-    function add(arr) {
-        if (!arr) return;
-        for (var i = 0; i < arr.length; i++) {
-            var h = String(arr[i] || "").replace(/\/+$/, "");
-            if (!h || list.indexOf(h) >= 0 || hostIsBad(h)) continue;
-            list.push(h);
-        }
-    }
-    if (S) { add(S.video); add(S.vdl); add(S.vplay); add(S.audl); add(S.audio); }
-    if (!list.length) list = ["https://46e9nz.mfpt8g.com", "https://f86xxm.upmf83.com"];
-    return list;
-}
-
-function absVideo(path, kind) {
-    if (!path) return "";
-    var p = String(path);
-    if (/^https?:\/\//.test(p)) return p;
-    var hosts = kind === "hls" ? (S && S.video_hls) : kind === "audio" ? (S && S.audio) : (S && S.video);
-    if (!hosts || !hosts.length) hosts = ["https://46e9nz.mfpt8g.com"];
-    return hosts[0] + (p.charAt(0) === "/" ? "" : "/") + p;
-}
-
-function isPreviewOnly(a) {
-    if (!a) return true;
-    if (String(a.video_download || "")) return false;
-    var file = String(a.video_file || "");
-    if (!file) {
-        if (!String(a.preview_video || "")) return false;
-        return true;
-    }
-    if (String(a.preview_video || "") === file) return true;
-    if (/preview|sample|_pr\.mp4|-pr\.mp4/i.test(file)) return true;
-    return false;
-}
-
-function buildVideoLines(a) {
-    var lines = [];
-    var hosts = videoHosts();
-    function pushMp4(path, label) {
-        if (!path) return;
-        var p = String(path);
-        for (var i = 0; i < hosts.length && i < 4; i++) {
-            var url = /^https?:\/\//.test(p) ? p : hosts[i] + (p.charAt(0) === "/" ? "" : "/") + p;
-            lines.push({
-                name: label + " · 线路" + (i + 1),
-                url: url
-            });
-        }
-    }
-    var previewOnly = isPreviewOnly(a);
-    pushMp4(a.video_download, "完整版");
-    if (!previewOnly && a.video_file && String(a.video_file) !== String(a.video_download || "")) {
-        pushMp4(a.video_file, "直连");
-    } else if (previewOnly) {
-        pushMp4(a.video_file, "预告");
-    }
-    if (!lines.length && a.preview_video) {
-        lines.push({ name: "预览片段", url: absVideo(a.preview_video) });
-    }
-    return lines;
-}
-
-var TAG_US = /^(欧美|美国|英国|德国|法国|意大利|西班牙|荷兰|瑞典|瑞士|奥地利|波兰|捷克|匈牙利|罗马尼亚|保加利亚|俄罗斯|乌克兰|白俄罗斯|拉脱维亚|立陶宛|爱沙尼亚|巴西|墨西哥|阿根廷|哥伦比亚|秘鲁|智利|古巴|委内瑞拉|拉美|拉丁|加拿大|澳洲|澳大利亚|新西兰|印度|泰国|越南|菲律宾|印尼|马来西亚|阿拉伯|异域|土耳其|迪拜|以色列|伊朗|黑人|金发|白人|碧眼|西方|外国|欧美无码|欧美精品)$/;
-var TAG_JP = /^(日本|日系|日韩|日本无码|日本精品)$/;
-var TAG_CN = /^(国产|国语|华语|国产精品|国产无码|港台|台湾|香港|新加坡)$/;
-var STRONG_US = /(p站|onlyfans|fansly|faphouse|pjgirls|deeper|tushy|vixen|blacked|brazzers|realitykings|bangbros|teamskeet|mylf|chaturbate|cb站|推特|fansone|manyvids)/i;
-var STRONG_CN = /(ai短剧|短剧|探花|门事件|绿播|微密圈|抖音|快手|b站|91|抖阴|杏吧|麻豆|天美|糖心|精东|国语|华语|国产精品)/i;
-
-function classifyPart(a) {
-    var title = String(pick(a.title, a.video_name, "") || "");
-    if (title.indexOf("[ONE直播") >= 0 || (/直播回放/.test(title) && /one直播/i.test(title))) return "live";
-    if (STRONG_US.test(title)) return "us";
-    if (STRONG_CN.test(title)) return "cn";
-    if (/[\u3040-\u30ff]/.test(title) || /\b[a-z]{2,5}[-_]\d{2,5}\b/i.test(title)) return "jp";
-
-    var arr = (a && a.tags) || [];
-    var us = 0, jp = 0, cn = 0;
-    for (var i = 0; i < arr.length; i++) {
-        var t = arr[i];
-        var v = typeof t === "string" ? t : (t && (t.slug || t.name || t.title || t.tag_name)) || "";
-        v = String(v).replace(/\s+/g, " ").trim();
-        if (TAG_US.test(v)) us++;
-        else if (TAG_JP.test(v)) jp++;
-        else if (TAG_CN.test(v)) cn++;
-    }
-    if (us && us >= jp && us >= cn) return "us";
-    if (jp && jp >= cn) return "jp";
-    if (cn) return "cn";
-
-    var fullText = (title + " " + String(a.author || "")).toLowerCase();
-    if (/(pornhub|洋马|白人|金发|碧眼|欧美|美国|俄罗斯|乌克兰|拉美|latina|ebony|russian|blonde)/i.test(fullText)) return "us";
-    if (/(无码|有码|人妻|女优|痴女|素人|日系|日本|fc2|jav|中文字幕|熟女)/i.test(fullText)) return "jp";
-    return "cn";
-}
-
-// =============================================================================
-// 基础工具与加密算法 (UTF-8 / Base64 / MD5 / AES-128-CBC)
-// =============================================================================
-
-function clean(s) {
-    return String(s === null || s === undefined ? "" : s)
-        .replace(/<[^>]*>/g, " ")
-        .replace(/&nbsp;/g, " ")
-        .replace(/&amp;/g, "&")
-        .replace(/&quot;/g, '"')
-        .replace(/&#39;/g, "'")
-        .replace(/&lt;/g, "<")
-        .replace(/&gt;/g, ">")
-        .replace(/\s+/g, " ")
-        .trim();
-}
-
-function pick() {
-    for (var i = 0; i < arguments.length; i++) {
-        var v = arguments[i];
-        if (v !== undefined && v !== null && String(v).trim() !== "") return v;
-    }
-    return "";
-}
-
-function encQuery(params) {
-    if (!params) return "";
-    var parts = [];
-    var keys = Object.keys(params);
-    for (var i = 0; i < keys.length; i++) {
-        var k = keys[i];
-        var v = params[k];
-        if (v === undefined || v === null || v === "") continue;
-        parts.push(encodeURIComponent(k) + "=" + encodeURIComponent(String(v)));
-    }
-    return parts.join("&");
-}
-
-function todayStr() {
-    var d = new Date();
-    var p = function (n) { return (n < 10 ? "0" : "") + n; };
-    return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate());
-}
-
-function monthStart(offset) {
-    var d = new Date();
-    d.setDate(1);
-    d.setMonth(d.getMonth() - (parseInt(offset, 10) || 0));
-    var m = d.getMonth() + 1;
-    return d.getFullYear() + "-" + (m < 10 ? "0" + m : "" + m) + "-01";
-}
-
-function monthLabel(offset) {
-    var d = new Date();
-    d.setDate(1);
-    d.setMonth(d.getMonth() - (parseInt(offset, 10) || 0));
-    return d.getFullYear() + "年" + (d.getMonth() + 1) + "月";
-}
-
-function makeUuid() {
-    var hex = [];
-    for (var i = 0; i < 32; i++) hex.push("0123456789abcdef".charAt(Math.floor(Math.random() * 16)));
-    var s = hex.join("");
-    return s.slice(0, 8) + "-" + s.slice(8, 12) + "-4" + s.slice(13, 16) + "-a" + s.slice(17, 20) + "-" + s.slice(20, 32);
-}
-
-function modelName(mid) {
-    var m = parseInt(mid, 10);
-    if (m === 1) return "图集";
-    if (m === 2 || m === 3) return "视频";
-    if (m === 4) return "图文";
-    if (m === 5) return "音频";
-    if (m === 6) return "长视频";
-    return "视频";
-}
-
-function stripLiveTag(title) {
-    var t = String(title || "");
-    var m = t.match(/^\[(ONE\s*直播[^\]]*)\]\s*/i);
-    if (!m) return { title: t, live: false };
-    return { title: t.slice(m[0].length).trim(), live: true };
-}
-
-function sizeLabel(v) {
-    var t = String(v == null ? "" : v).trim();
-    if (!t) return "";
-    return /^\d+(\.\d+)?\s*(KB|MB|GB|TB)$/i.test(t) ? t : "";
-}
-
-function durationSeconds(a) {
-    if (!a) return 0;
-    var vl = parseInt(a.video_length, 10) || 0;
-    if (vl > 0) return vl;
-    var len = String(a.length || a.duration || "").trim();
-    if (!len) return 0;
-    var hms = len.match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?$/);
-    if (hms) {
-        return hms[3] ? (+hms[1]) * 3600 + (+hms[2]) * 60 + (+hms[3]) : (+hms[1]) * 60 + (+hms[2]);
-    }
-    var mins = len.match(/(\d+(?:\.\d+)?)\s*(?:分钟|分|min)/i);
-    if (mins) return Math.round(parseFloat(mins[1]) * 60);
-    var hrs = len.match(/(\d+(?:\.\d+)?)\s*(?:小时|h)/i);
-    if (hrs) return Math.round(parseFloat(hrs[1]) * 3600);
-    var secs = len.match(/(\d+)\s*(?:秒|s)$/i);
-    if (secs) return parseInt(secs[1], 10);
-    return 0;
-}
-
-function secondsToText(sec) {
-    var s = parseInt(sec, 10) || 0;
-    if (s <= 0) return "";
-    var h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), ss = s % 60;
-    var p = function (n) { return (n < 10 ? "0" : "") + n; };
-    return h > 0 ? h + ":" + p(m) + ":" + p(ss) : m + ":" + p(ss);
-}
-
-function utf8Encode(str) {
-    var out = [];
-    for (var i = 0; i < str.length; i++) {
-        var c = str.charCodeAt(i);
-        if (c < 0x80) out.push(c);
-        else if (c < 0x800) { out.push(0xc0 | (c >> 6), 0x80 | (c & 63)); }
-        else if (c >= 0xd800 && c <= 0xdbff && i + 1 < str.length) {
-            var c2 = str.charCodeAt(i + 1);
-            var cp = 0x10000 + ((c - 0xd800) << 10) + (c2 - 0xdc00);
-            i++;
-            out.push(0xf0 | (cp >> 18), 0x80 | ((cp >> 12) & 63), 0x80 | ((cp >> 6) & 63), 0x80 | (cp & 63));
-        } else { out.push(0xe0 | (c >> 12), 0x80 | ((c >> 6) & 63), 0x80 | (c & 63)); }
-    }
-    return out;
-}
-
-function utf8Decode(bytes) {
-    var s = "", i = 0;
-    while (i < bytes.length) {
-        var b = bytes[i++];
-        if (b < 0x80) s += String.fromCharCode(b);
-        else if (b < 0xe0) { s += String.fromCharCode(((b & 31) << 6) | (bytes[i++] & 63)); }
-        else if (b < 0xf0) { s += String.fromCharCode(((b & 15) << 12) | ((bytes[i++] & 63) << 6) | (bytes[i++] & 63)); }
-        else {
-            var cp = ((b & 7) << 18) | ((bytes[i++] & 63) << 12) | ((bytes[i++] & 63) << 6) | (bytes[i++] & 63);
-            cp -= 0x10000;
-            s += String.fromCharCode(0xd800 + (cp >> 10), 0xdc00 + (cp & 1023));
-        }
-    }
-    return s;
-}
-
-var B64C = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-var B64R = null;
-
-function base64EncodeBytes(bytes) {
-    var out = "", i;
-    for (i = 0; i + 2 < bytes.length; i += 3) {
-        var n = (bytes[i] << 16) | (bytes[i + 1] << 8) | bytes[i + 2];
-        out += B64C[(n >> 18) & 63] + B64C[(n >> 12) & 63] + B64C[(n >> 6) & 63] + B64C[n & 63];
-    }
-    var rem = bytes.length - i;
-    if (rem === 1) { var n1 = bytes[i] << 16; out += B64C[(n1 >> 18) & 63] + B64C[(n1 >> 12) & 63] + "=="; }
-    else if (rem === 2) { var n2 = (bytes[i] << 16) | (bytes[i + 1] << 8); out += B64C[(n2 >> 18) & 63] + B64C[(n2 >> 12) & 63] + B64C[(n2 >> 6) & 63] + "="; }
-    return out;
-}
-
-function base64DecodeBytes(str) {
-    if (!B64R) { B64R = {}; for (var k = 0; k < B64C.length; k++) B64R[B64C.charAt(k)] = k; }
-    var s = String(str || "").replace(/[^A-Za-z0-9+/]/g, "");
-    var out = [], i;
-    for (i = 0; i + 3 < s.length; i += 4) {
-        var n = (B64R[s.charAt(i)] << 18) | (B64R[s.charAt(i + 1)] << 12) | (B64R[s.charAt(i + 2)] << 6) | B64R[s.charAt(i + 3)];
-        out.push((n >> 16) & 255, (n >> 8) & 255, n & 255);
-    }
-    var rest = s.length - i;
-    if (rest === 3) { var m = (B64R[s.charAt(i)] << 18) | (B64R[s.charAt(i + 1)] << 12) | (B64R[s.charAt(i + 2)] << 6); out.push((m >> 16) & 255, (m >> 8) & 255); }
-    else if (rest === 2) { var m2 = (B64R[s.charAt(i)] << 18) | (B64R[s.charAt(i + 1)] << 12); out.push((m2 >> 16) & 255); }
-    return out;
-}
-
-function md5Hex(str) {
-    var msg = utf8Encode(str), len = msg.length;
-    var bitLen = len * 8;
-    msg.push(0x80);
-    while (msg.length % 64 !== 56) msg.push(0);
-    var lo = bitLen >>> 0, hi = Math.floor(bitLen / 4294967296) >>> 0;
-    msg.push(lo & 255, (lo >>> 8) & 255, (lo >>> 16) & 255, (lo >>> 24) & 255);
-    msg.push(hi & 255, (hi >>> 8) & 255, (hi >>> 16) & 255, (hi >>> 24) & 255);
-    var a0 = 0x67452301, b0 = 0xefcdab89, c0 = 0x98badcfe, d0 = 0x10325476;
-    var S_MD5 = [
-        7, 12, 17, 22, 7, 12, 17, 22, 7, 12, 17, 22, 7, 12, 17, 22,
-        5, 9, 14, 20, 5, 9, 14, 20, 5, 9, 14, 20, 5, 9, 14, 20,
-        4, 11, 16, 23, 4, 11, 16, 23, 4, 11, 16, 23, 4, 11, 16, 23,
-        6, 10, 15, 21, 6, 10, 15, 21, 6, 10, 15, 21, 6, 10, 15, 21
-    ];
-    var K = [];
-    for (var i = 0; i < 64; i++) K[i] = Math.floor(Math.abs(Math.sin(i + 1)) * 4294967296) | 0;
-    for (var off = 0; off < msg.length; off += 64) {
-        var M = [];
-        for (var j = 0; j < 16; j++) M[j] = msg[off + j * 4] | (msg[off + j * 4 + 1] << 8) | (msg[off + j * 4 + 2] << 16) | (msg[off + j * 4 + 3] << 24);
-        var A = a0, B = b0, C = c0, D = d0;
-        for (var r = 0; r < 64; r++) {
-            var F, g;
-            if (r < 16) { F = (B & C) | (~B & D); g = r; }
-            else if (r < 32) { F = (D & B) | (~D & C); g = (5 * r + 1) % 16; }
-            else if (r < 48) { F = B ^ C ^ D; g = (3 * r + 5) % 16; }
-            else { F = C ^ (B | ~D); g = (7 * r) % 16; }
-            var tmp = D; D = C; C = B;
-            var sum = (A + F + K[r] + M[g]) | 0;
-            B = (B + ((sum << S_MD5[r]) | (sum >>> (32 - S_MD5[r])))) | 0;
-            A = tmp;
-        }
-        a0 = (a0 + A) | 0; b0 = (b0 + B) | 0; c0 = (c0 + C) | 0; d0 = (d0 + D) | 0;
-    }
-    function w(x) { var s = ""; for (var i = 0; i < 4; i++) { var b = (x >>> (i * 8)) & 255; s += ("0" + b.toString(16)).slice(-2); } return s; }
-    return w(a0) + w(b0) + w(c0) + w(d0);
-}
-
-var AES = (function () {
-    function xt(a) { return ((a << 1) ^ (a & 0x80 ? 0x1b : 0)) & 0xff; }
-    function mul(a, b) { var r = 0; while (b) { if (b & 1) r ^= a; a = xt(a); b >>= 1; } return r & 0xff; }
-    var SBOX = [], INV = [];
-    for (var a = 0; a < 256; a++) {
-        var inv = 0;
-        if (a) { for (var b = 1; b < 256; b++) { if (mul(a, b) === 1) { inv = b; break; } } }
-        var x = inv;
-        var s = x ^ ((x << 1 | x >> 7) & 255) ^ ((x << 2 | x >> 6) & 255) ^ ((x << 3 | x >> 5) & 255) ^ ((x << 4 | x >> 4) & 255) ^ 0x63;
-        SBOX[a] = s & 0xff;
-    }
-    for (var i = 0; i < 256; i++) INV[SBOX[i]] = i;
-    function expandKey(key) {
-        var w = [], i;
-        w[0] = (key[0] << 24) | (key[1] << 16) | (key[2] << 8) | key[3];
-        w[1] = (key[4] << 24) | (key[5] << 16) | (key[6] << 8) | key[7];
-        w[2] = (key[8] << 24) | (key[9] << 16) | (key[10] << 8) | key[11];
-        w[3] = (key[12] << 24) | (key[13] << 16) | (key[14] << 8) | key[15];
-        var rcon = 1;
-        for (i = 4; i < 44; i++) {
-            var t = w[i - 1];
-            if (i % 4 === 0) {
-                t = ((t << 8) | (t >>> 24)) >>> 0;
-                t = ((SBOX[(t >>> 24) & 255] << 24) | (SBOX[(t >>> 16) & 255] << 16) | (SBOX[(t >>> 8) & 255] << 8) | SBOX[t & 255]) >>> 0;
-                t = (t ^ (rcon << 24)) >>> 0;
-                rcon = xt(rcon);
-            }
-            w[i] = (w[i - 4] ^ t) >>> 0;
-        }
-        return w;
-    }
-    function encBlock(w, s) {
-        var st = [];
-        for (var i = 0; i < 4; i++) st[i] = s[i] ^ w[i];
-        for (var round = 1; round <= 10; round++) {
-            var t = [];
-            for (var c = 0; c < 4; c++) {
-                t[c] = (SBOX[(st[c] >>> 24) & 255] << 24) | (SBOX[(st[c] >>> 16) & 255] << 16) | (SBOX[(st[c] >>> 8) & 255] << 8) | SBOX[st[c] & 255];
-            }
-            var sh = [];
-            for (var c2 = 0; c2 < 4; c2++) {
-                sh[c2] = [(t[c2] >>> 24) & 255, (t[c2] >>> 16) & 255, (t[c2] >>> 8) & 255, t[c2] & 255];
-            }
-            var rows = [[], [], [], []];
-            for (var col = 0; col < 4; col++) for (var row = 0; row < 4; row++) rows[row][col] = sh[col][row];
-            for (var row2 = 0; row2 < 4; row2++) {
-                var tmp = rows[row2].slice();
-                for (var col2 = 0; col2 < 4; col2++) rows[row2][col2] = tmp[(col2 + row2) % 4];
-            }
-            for (var col3 = 0; col3 < 4; col3++) for (var row3 = 0; row3 < 4; row3++) sh[col3][row3] = rows[row3][col3];
-            var mixed = [];
-            for (var c3 = 0; c3 < 4; c3++) {
-                var a0 = sh[c3][0], a1 = sh[c3][1], a2 = sh[c3][2], a3 = sh[c3][3];
-                if (round !== 10) {
-                    mixed[c3] = ((mul(a0, 2) ^ mul(a1, 3) ^ a2 ^ a3) << 24 | (a0 ^ mul(a1, 2) ^ mul(a2, 3) ^ a3) << 16 | (a0 ^ a1 ^ mul(a2, 2) ^ mul(a3, 3)) << 8 | (mul(a0, 3) ^ a1 ^ a2 ^ mul(a3, 2))) >>> 0;
-                } else {
-                    mixed[c3] = ((a0 << 24) | (a1 << 16) | (a2 << 8) | a3) >>> 0;
-                }
-            }
-            for (var c4 = 0; c4 < 4; c4++) st[c4] = (mixed[c4] ^ w[round * 4 + c4]) >>> 0;
-        }
-        return st;
-    }
-    function invShift(st) {
-        var cols = [];
-        for (var c = 0; c < 4; c++) cols[c] = [(st[c] >>> 24) & 255, (st[c] >>> 16) & 255, (st[c] >>> 8) & 255, st[c] & 255];
-        var rows = [[], [], [], []];
-        for (var cc = 0; cc < 4; cc++) for (var rr = 0; rr < 4; rr++) rows[rr][cc] = cols[cc][rr];
-        for (var r2 = 0; r2 < 4; r2++) { var t2 = rows[r2].slice(); for (var c2 = 0; c2 < 4; c2++) rows[r2][(c2 + r2) % 4] = t2[c2]; }
-        for (var c3 = 0; c3 < 4; c3++) for (var r3 = 0; r3 < 4; r3++) cols[c3][r3] = rows[r3][c3];
-        var out = [];
-        for (var c4 = 0; c4 < 4; c4++) out[c4] = ((cols[c4][0] << 24) | (cols[c4][1] << 16) | (cols[c4][2] << 8) | cols[c4][3]) >>> 0;
-        return out;
-    }
-    function invSub(st) {
-        var out = [];
-        for (var c = 0; c < 4; c++) out[c] = ((INV[(st[c] >>> 24) & 255] << 24) | (INV[(st[c] >>> 16) & 255] << 16) | (INV[(st[c] >>> 8) & 255] << 8) | INV[st[c] & 255]) >>> 0;
-        return out;
-    }
-    function invMix(st) {
-        var out = [];
-        for (var c = 0; c < 4; c++) {
-            var b0 = (st[c] >>> 24) & 255, b1 = (st[c] >>> 16) & 255, b2 = (st[c] >>> 8) & 255, b3 = st[c] & 255;
-            out[c] = ((mul(b0, 14) ^ mul(b1, 11) ^ mul(b2, 13) ^ mul(b3, 9)) << 24 |
-                      (mul(b0, 9) ^ mul(b1, 14) ^ mul(b2, 11) ^ mul(b3, 13)) << 16 |
-                      (mul(b0, 13) ^ mul(b1, 9) ^ mul(b2, 14) ^ mul(b3, 11)) << 8 |
-                      (mul(b0, 11) ^ mul(b1, 13) ^ mul(b2, 9) ^ mul(b3, 14))) >>> 0;
-        }
-        return out;
-    }
-    function decBlock(w, s) {
-        var st = [];
-        for (var i = 0; i < 4; i++) st[i] = s[i] >>> 0;
-        for (var round = 10; round >= 1; round--) {
-            for (var k = 0; k < 4; k++) st[k] = (st[k] ^ w[round * 4 + k]) >>> 0;
-            if (round !== 10) st = invMix(st);
-            st = invShift(st);
-            st = invSub(st);
-        }
-        for (var k2 = 0; k2 < 4; k2++) st[k2] = (st[k2] ^ w[k2]) >>> 0;
-        return st;
-    }
-    function cbc(keyBytes, ivBytes, dataBytes, encrypt) {
-        var w = expandKey(keyBytes);
-        var iv = [];
-        for (var i = 0; i < 4; i++) iv[i] = ((ivBytes[i * 4] << 24) | (ivBytes[i * 4 + 1] << 16) | (ivBytes[i * 4 + 2] << 8) | ivBytes[i * 4 + 3]) >>> 0;
-        var out = [], prev = iv;
-        for (var off = 0; off < dataBytes.length; off += 16) {
-            var blk = [];
-            for (var j = 0; j < 4; j++) blk[j] = ((dataBytes[off + j * 4] << 24) | (dataBytes[off + j * 4 + 1] << 16) | (dataBytes[off + j * 4 + 2] << 8) | dataBytes[off + j * 4 + 3]) >>> 0;
-            var res;
-            if (encrypt) res = encBlock(w, [blk[0] ^ prev[0], blk[1] ^ prev[1], blk[2] ^ prev[2], blk[3] ^ prev[3]]);
-            else {
-                res = decBlock(w, blk);
-                res = [(res[0] ^ prev[0]) >>> 0, (res[1] ^ prev[1]) >>> 0, (res[2] ^ prev[2]) >>> 0, (res[3] ^ prev[3]) >>> 0];
-            }
-            for (var j2 = 0; j2 < 4; j2++) out.push((res[j2] >>> 24) & 255, (res[j2] >>> 16) & 255, (res[j2] >>> 8) & 255, res[j2] & 255);
-            if (encrypt) prev = res;
-            else prev = blk;
-        }
-        return out;
-    }
-    return { cbc: cbc };
-})();
-
-function aesEncryptCbcBase64(keyStr, ivStr, plainStr) {
-    var data = utf8Encode(plainStr);
-    var pad = 16 - (data.length % 16);
-    for (var i = 0; i < pad; i++) data.push(pad);
-    return base64EncodeBytes(AES.cbc(utf8Encode(keyStr), utf8Encode(ivStr), data, true));
-}
-
-function aesDecryptCbc(keyStr, ivStr, b64) {
-    var bytes = base64DecodeBytes(b64);
-    if (!bytes.length || bytes.length % 16 !== 0) return "";
-    var out = AES.cbc(utf8Encode(keyStr), utf8Encode(ivStr), bytes, false);
-    var pad = out[out.length - 1];
-    if (pad >= 1 && pad <= 16) out = out.slice(0, out.length - pad);
-    return utf8Decode(out);
-}
+function parseCategoriesResponse(apiResponseJson) { return getPrimaryCategories(); }
+function parseCountriesResponse() { return "[]"; }
+function parseYearsResponse() { return "[]"; }
