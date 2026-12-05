@@ -8,11 +8,11 @@ function getManifest() {
     return JSON.stringify({
       "id": "phimlongtieng",
       "name": "Phim Lồng Tiếng [MOVIE]",
-      "version": "2.4",
+      "version": "2.5",
       "author": "Alokillgtv",
       "info": "",
       "baseUrl": "https://www.1phim23.com",
-      "iconUrl": "https://vaxplugin.alokillgtv.workers.dev/img/icon/phimlongtieng.png",
+      "iconUrl": "https://vaxplugin.alokillgtv.workers.dev/img/icon2/phimlongtieng.png",
       "isEnabled": true,
       "isAdult": false,
       "adblock": false,
