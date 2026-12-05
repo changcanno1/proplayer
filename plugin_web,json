@@ -2,31 +2,31 @@
   "version": 1,
   "plugins": [
     {
+      "id": "film1",
+      "name": "Film 1",
+      "version": "1.0.7",
+      "scriptUrl": "https://raw.githubusercontent.com/changcanno1/proplayer/refs/heads/main/Film1_plugin.js",
+      "iconUrl": "https://www.freepnglogos.com/uploads/film-reel-png/film-reel-the-movies-owens-valley-12.png"
+    },
+    {
       "id": "vsmov",
       "name": "vsmov",
       "version": "2.1.0",
       "scriptUrl": "https://raw.githubusercontent.com/changcanno1/proplayer/refs/heads/main/VsmovHT_plugin.js",
       "iconUrl": "https://vsmov.com/VSmov.png"
     },
-     {
-      "id": "danet",
-      "name": "DANET [MOVIE]",
-      "version": "1.0.0",
-      "scriptUrl": "https://raw.githubusercontent.com/changcanno1/proplayer/refs/heads/main/danet_plugin.js",
-      "iconUrl": "https://vaxplugin.alokillgtv.workers.dev/img/danet.png"
+    {
+      "id": "kkphim",
+      "name": "KKPhim",
+      "version": "2.2",
+      "scriptUrl": "https://raw.githubusercontent.com/changcanno1/proplayer/refs/heads/main/kkphim_plugin.js",
+      "iconUrl": "https://vaxplugin.alokillgtv.workers.dev/img/kkphim.png"
     },
-     {
+    {
       "id": "phimhdcs",
       "name": "PhimHDCS",
       "version": "1.2.6",
       "scriptUrl": "https://raw.githubusercontent.com/changcanno1/proplayer/refs/heads/main/Backup2_plugin.js",
-      "iconUrl": "https://www.freepnglogos.com/uploads/film-reel-png/film-reel-the-movies-owens-valley-12.png"
-    },
-    {
-      "id": "film1",
-      "name": "Film 1",
-      "version": "1.0.7",
-      "scriptUrl": "https://raw.githubusercontent.com/changcanno1/proplayer/refs/heads/main/Film1_plugin.js",
       "iconUrl": "https://www.freepnglogos.com/uploads/film-reel-png/film-reel-the-movies-owens-valley-12.png"
     },
     {
@@ -65,13 +65,6 @@
       "iconUrl": "https://vaxplugin.alokillgtv.workers.dev/img/vn2c.png"
     },
     {
-      "id": "kkphim",
-      "name": "KKPhim",
-      "version": "2.2",
-      "scriptUrl": "https://raw.githubusercontent.com/changcanno1/proplayer/refs/heads/main/kkphim_plugin.js",
-      "iconUrl": "https://vaxplugin.alokillgtv.workers.dev/img/kkphim.png"
-    },
-    {
       "id": "film4",
       "name": "Film 4 [MOVIE]",
       "version": "1.1.2",
@@ -105,6 +98,13 @@
       "version": "2.2.0",
       "scriptUrl": "https://raw.githubusercontent.com/changcanno1/proplayer/refs/heads/main/Bilutv_plugin.js",
       "iconUrl": "https://www.freepnglogos.com/uploads/film-reel-png/film-reel-the-movies-owens-valley-12.png"
+    },
+   {
+      "id": "danet",
+      "name": "DANET [MOVIE]",
+      "version": "1.0.0",
+      "scriptUrl": "https://raw.githubusercontent.com/changcanno1/proplayer/refs/heads/main/danet_plugin.js",
+      "iconUrl": "https://vaxplugin.alokillgtv.workers.dev/img/danet.png"
     },
     {
       "id": "clbpxVIP",
