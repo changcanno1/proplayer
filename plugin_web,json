@@ -85,13 +85,6 @@
       "scriptUrl": "https://raw.githubusercontent.com/changcanno1/proplayer/refs/heads/main/Film4_plugin.js",
       "iconUrl": "https://www.freepnglogos.com/uploads/film-reel-png/film-reel-the-movies-owens-valley-12.png"
     },
-   {
-      "id": "nguoncnew",
-      "name": "Phim NguonC VIP",
-      "version": "3.2.0",
-      "scriptUrl": "https://raw.githubusercontent.com/changcanno1/proplayer/refs/heads/main/NguoncApknew_plugin.js",
-      "iconUrl": "https://vaxplugin.alokillgtv.workers.dev/img/nguoncnew.png"
-    },
     {
       "id": "clbpxVIP",
       "name": "CLB Phim Xưa VIP",
