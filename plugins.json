@@ -103,7 +103,7 @@
       "id": "sieutamphim",
       "name": "Sưu Tầm Phim",
       "version": "3.6.0",
-      "scriptUrl": "https://raw.githubusercontent.com/changcanno1/proplayer/refs/heads/main/kkphim_plugin.js",
+      "scriptUrl": "https://raw.githubusercontent.com/changcanno1/proplayer/refs/heads/main/suutamphim_plugin.js",
       "iconUrl": "https://vaxplugin.alokillgtv.workers.dev/img/icon2/sieutamphim.png"
     },
     {
