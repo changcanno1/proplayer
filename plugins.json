@@ -100,6 +100,13 @@
       "iconUrl": "https://vaxplugin.alokillgtv.workers.dev/img/phimbom.png"
     },
     {
+      "id": "sieutamphim",
+      "name": "Sưu Tầm Phim",
+      "version": "3.6.0",
+      "scriptUrl": "https://raw.githubusercontent.com/changcanno1/proplayer/refs/heads/main/kkphim_plugin.js",
+      "iconUrl": "https://vaxplugin.alokillgtv.workers.dev/img/icon2/sieutamphim.png"
+    },
+    {
       "id": "phimchill",
       "name": "Phim Chill [MOVIE]",
       "version": "4.0.0",
