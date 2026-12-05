@@ -114,6 +114,13 @@
       "iconUrl": "https://hoathinh3d.co/wp-content/uploads/2023/09/favicon.png"
     },
     {
+      "id": "animet",
+      "name": "Animet [ANIME]",
+      "version": "1.0.3",
+      "scriptUrl": "https://raw.githubusercontent.com/changcanno1/proplayer/refs/heads/main/Animet_plugin.js",
+      "iconUrl": "https://vaxplugin.alokillgtv.workers.dev/img/icon2/animet.png"
+    },
+    {
       "id": "ThethaoTV",
       "name": "[Sport] ThethaoTV",
       "version": "1.0.3",
