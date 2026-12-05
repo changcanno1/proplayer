@@ -23,13 +23,6 @@
       "iconUrl": "https://vaxplugin.alokillgtv.workers.dev/img/kkphim.png"
     },
     {
-      "id": "rophim",
-      "name": "RP Mới [MOVIE]",
-      "version": "2.5.0",
-      "scriptUrl": "https://raw.githubusercontent.com/changcanno1/proplayer/refs/heads/main/Rophim_plugin.js",
-      "iconUrl": "https://vaxplugin.alokillgtv.workers.dev/img/rophim.png"
-    },
-    {
       "id": "film1",
       "name": "Film 1",
       "version": "1.0.7",
