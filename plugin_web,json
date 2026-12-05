@@ -43,20 +43,6 @@
       "scriptUrl": "https://raw.githubusercontent.com/changcanno1/proplayer/refs/heads/main/VicDN_plugin.js",
       "iconUrl": "https://vaxplugin.alokillgtv.workers.dev/img/icon/vicdn.png"
    },
-   {
-      "id": "nguoncnew",
-      "name": "Phim NguonC VIP",
-      "version": "3.2.0",
-      "scriptUrl": "https://raw.githubusercontent.com/changcanno1/proplayer/refs/heads/main/NguoncApknew_plugin.js",
-      "iconUrl": "https://vaxplugin.alokillgtv.workers.dev/img/nguoncnew.png"
-    },
- {
-      "id": "film4",
-      "name": "Film 4 [MOVIE]",
-      "version": "1.1.2",
-      "scriptUrl": "https://raw.githubusercontent.com/changcanno1/proplayer/refs/heads/main/Film4_plugin.js",
-      "iconUrl": "https://www.freepnglogos.com/uploads/film-reel-png/film-reel-the-movies-owens-valley-12.png"
-    },
     {
       "id": "phimbom",
       "name": "Phim Bom [MOVIE]",
@@ -91,6 +77,20 @@
       "version": "1.0.0",
       "scriptUrl": "https://raw.githubusercontent.com/changcanno1/proplayer/refs/heads/main/danet_plugin.js",
       "iconUrl": "https://vaxplugin.alokillgtv.workers.dev/img/danet.png"
+    },
+   {
+      "id": "film4",
+      "name": "Film 4 [MOVIE]",
+      "version": "1.1.2",
+      "scriptUrl": "https://raw.githubusercontent.com/changcanno1/proplayer/refs/heads/main/Film4_plugin.js",
+      "iconUrl": "https://www.freepnglogos.com/uploads/film-reel-png/film-reel-the-movies-owens-valley-12.png"
+    },
+   {
+      "id": "nguoncnew",
+      "name": "Phim NguonC VIP",
+      "version": "3.2.0",
+      "scriptUrl": "https://raw.githubusercontent.com/changcanno1/proplayer/refs/heads/main/NguoncApknew_plugin.js",
+      "iconUrl": "https://vaxplugin.alokillgtv.workers.dev/img/nguoncnew.png"
     },
     {
       "id": "clbpxVIP",
