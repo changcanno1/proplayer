@@ -6,9 +6,9 @@ function getManifest() {
     return JSON.stringify({
         "id": "kkphim",
         "name": "KKPhim",
-        "version": "2.1",
+        "version": "2.2",
         "baseUrl": "https://phimapi.com",
-        "iconUrl": "https://vaxplugin.alokillgtv.workers.dev/img/icon/kkphim.png",
+        "iconUrl": "https://vaxplugin.alokillgtv.workers.dev/img/icon2/kkphim.png",
         "isEnabled": true,
         "author": "Youngbi",
         popup_html: popup_html,
@@ -278,7 +278,7 @@ function parseDetailResponse(apiResponseJson, url) {
 function parseCategoriesResponse(apiResponseJson) {
     try {
         var response = JSON.parse(apiResponseJson);
-        var items = response.data?.items || response.items || (Array.isArray(response) ? response : []);
+        var items = (response.data && response.data.items) || response.items || (Array.isArray(response) ? response : []);
         return JSON.stringify(items.map(function (i) { return { name: i.name, slug: i.slug }; }));
     } catch (e) { return "[]"; }
 }
@@ -286,7 +286,7 @@ function parseCategoriesResponse(apiResponseJson) {
 function parseCountriesResponse(apiResponseJson) {
     try {
         var response = JSON.parse(apiResponseJson);
-        var items = response.data?.items || response.items || (Array.isArray(response) ? response : []);
+        var items = (response.data && response.data.items) || response.items || (Array.isArray(response) ? response : []);
         return JSON.stringify(items.map(function (i) { return { name: i.name, value: i.slug }; }));
     } catch (e) { return "[]"; }
 }
