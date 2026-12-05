@@ -28,7 +28,6 @@ function getHomeSections() {
         { slug: 'top-phim-ngay', title: 'Top Phim Ngày', type: 'Horizontal', path: 'danh-sach' },
         { slug: 'bang-xep-hang', title: 'Phim Đề Cử', type: 'Horizontal', path: 'danh-sach' },
         { slug: 'phim-chieu-rap', title: 'Phim Chiếu Rạp', type: 'Horizontal', path: 'danh-sach' },
-        { slug: 'phim-ngan', title: 'Phim Ngắn', type: 'Horizontal', path: 'the-loai' },
         { slug: 'hoat-hinh', title: 'Hoạt Hình', type: 'Horizontal', path: 'the-loai' },
         { slug: 'phim-moi', title: 'Phim Mới Cập Nhật', type: 'Grid', path: 'danh-sach' }
     ]);
@@ -39,7 +38,6 @@ function getPrimaryCategories() {
         { name: 'Phim mới', slug: 'phim-moi' },
         { name: 'Top phim ngày', slug: 'top-phim-ngay' },
         { name: 'Phim chiếu rạp', slug: 'phim-chieu-rap' },
-        { name: 'Phim ngắn', slug: 'phim-ngan' },
         { name: 'Hoạt hình', slug: 'hoat-hinh' }
     ]);
 }
